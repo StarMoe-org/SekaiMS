@@ -1,0 +1,90 @@
+using System;
+using CP;
+using UnityEngine.Events;
+
+namespace Sekai.Mysekai.Timeline
+{
+	public class ChangeLipSyncStateMixerBehaviour : MysekaiCharacterMixerBehaviour<ChangeLipSyncStateClip>
+	{
+		private ChangeLipSyncStateTrack track;
+
+		private global::Sekai.Mysekai.NPCAvatarView NPCAvatarViewReference
+		{
+			get
+			{
+				if (track == null)
+				{
+					return null;
+				}
+				return track.GetBindingCharacter();
+			}
+		}
+
+		public void Initialize(MysekaiCharacterTrackAsset<ChangeLipSyncStateClip>.State state, ChangeLipSyncStateTrack track)
+		{
+			this.track = track;
+			base.state = state;
+			global::System.Delegate obj = global::System.Delegate.Combine(enableProcessAction, new global::UnityEngine.Events.UnityAction(EnableProcess));
+			if (obj is not null)
+			{
+				if (!(obj is global::UnityEngine.Events.UnityAction))
+				{
+					throw new global::System.InvalidCastException();
+				}
+				enableProcessAction = obj as global::UnityEngine.Events.UnityAction;
+				if (!(obj is global::UnityEngine.Events.UnityAction))
+				{
+					throw new global::System.InvalidCastException();
+				}
+			}
+			else
+			{
+				enableProcessAction = null;
+			}
+			global::System.Delegate obj2 = global::System.Delegate.Combine(disableProcessAction, new global::UnityEngine.Events.UnityAction(DisableProcess));
+			if (obj2 is not null)
+			{
+				if (!(obj2 is global::UnityEngine.Events.UnityAction))
+				{
+					throw new global::System.InvalidCastException();
+				}
+				disableProcessAction = obj2 as global::UnityEngine.Events.UnityAction;
+				if (!(obj2 is global::UnityEngine.Events.UnityAction))
+				{
+					throw new global::System.InvalidCastException();
+				}
+			}
+			else
+			{
+				disableProcessAction = null;
+			}
+		}
+
+		private global::Sekai.Mysekai.NPCAvatarView GetNPCAvatarView()
+		{
+			if (NPCAvatarViewReference == null)
+			{
+				return null;
+			}
+			return NPCAvatarViewReference;
+		}
+
+		public override void EnableProcess()
+		{
+			global::Sekai.Mysekai.NPCAvatarView nPCAvatarView = GetNPCAvatarView();
+			if (!global::CP.GameObjectUtility.IsNull(nPCAvatarView))
+			{
+				nPCAvatarView.SetLipSyncEnabled(isEnabled: true);
+			}
+		}
+
+		public override void DisableProcess()
+		{
+			global::Sekai.Mysekai.NPCAvatarView nPCAvatarView = GetNPCAvatarView();
+			if (!global::CP.GameObjectUtility.IsNull(nPCAvatarView))
+			{
+				nPCAvatarView.SetLipSyncEnabled(isEnabled: false);
+			}
+		}
+	}
+}

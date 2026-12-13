@@ -1,0 +1,42 @@
+namespace Sekai.Mysekai
+{
+	public enum PlayerActionState
+	{
+		Idle,
+		Move,
+		AutoMove,
+		Swing,
+		LockOn,
+		Bye,
+		Talk,
+		Harvest,
+		Delivery,
+		DeliveryHonorReward,
+		SwitchGimmick,
+		EnterMoveHouse,
+		PostEnterMoveHouse,
+		ExitMoveHouse,
+		EnterMoveMyRoom,
+		ExitMoveMyRoom,
+		Refresh,
+		Emote,
+		VisitOtherMysekai,
+		PreJoinOtherMysekai,
+		JoinOtherMysekai,
+		PreMoveHouse,
+		PhotoShot,
+		Dash,
+		Craft,
+		Draw,
+		Sketch,
+		SelectSketchItem,
+		UseTimelineFixture,
+		Edit,
+		ExitHarvestSite,
+		EnterHarvestSite,
+		ExitDeliverySite,
+		EnterDeliverySite,
+		MultiPlayUnVisible,
+		None
+	}
+}

@@ -1,0 +1,29 @@
+namespace Sekai.Mysekai.ContentList
+{
+	public enum ContentListType
+	{
+		OutDoor,
+		Road,
+		Fence,
+		Floor,
+		Wall,
+		Preset,
+		Fixture,
+		Material,
+		Item,
+		Tool,
+		Collection,
+		Penlight,
+		RecordJacket,
+		Member,
+		Photo,
+		Honor,
+		AvatarFullSet,
+		AvatarCostume,
+		AvatarAccessory,
+		SiteEnvironment,
+		Craft,
+		LimitedCraft,
+		BirthdayAnniversaryCraft
+	}
+}

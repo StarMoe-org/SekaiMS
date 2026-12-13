@@ -1,0 +1,15 @@
+namespace Sekai.Mysekai
+{
+	public enum WingType
+	{
+		DEFAULT,
+		SHORT_RIGHT,
+		SHORT_LEFT,
+		SHORT_CENTER_UP,
+		SHORT_CENTER_DOWN,
+		SHORT_RIGHT_UP,
+		SHORT_RIGHT_DOWN,
+		SHORT_LEFT_UP,
+		SHORT_LEFT_DOWN
+	}
+}

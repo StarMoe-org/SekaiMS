@@ -1,0 +1,36 @@
+namespace Sekai.Rendering.Mysekai
+{
+	public enum ShaderAttribute
+	{
+		None,
+		GroundOpaque,
+		GroundClip,
+		Wall,
+		DoorWallClip,
+		FixtureObjectOpaque,
+		FixtureObjectAlphaBlended,
+		Water,
+		InnerGateClip,
+		InnerGate,
+		FieldObjectOpaque,
+		FieldObjectAlphaBlended,
+		ShadowMesh,
+		Character,
+		DoorOutside,
+		Skybox,
+		GroundAlphaBlended,
+		Tree,
+		Road,
+		WallGrid,
+		FloorGrid,
+		DropItem,
+		WindowWallClip,
+		RoomBG,
+		WallFloatingGrid,
+		FloorFloatingGrid,
+		WindowOutsideFixtureOpaque,
+		WindowOutsideFixtureAlphaBlended,
+		RugOpaque,
+		RugAlphaBlended
+	}
+}

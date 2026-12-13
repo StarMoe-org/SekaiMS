@@ -1,0 +1,115 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &1
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8fe3ad33b6a2c684b8d93d897dc37b1f, type: 3}
+  m_Name: "EffectResourceData"
+  m_EditorClassIdentifier: ""
+  resources:
+  - effectType: 4
+    assetBundleName: "mysekai/effect/site/harvest/action/fx_act_user_landing"
+    prefabName: "fx_act_user_landing"
+    poolSize: 1
+  - effectType: 5
+    assetBundleName: "mysekai/effect/site/harvest/action/fx_act_user_landing_fail"
+    prefabName: "fx_act_user_landing_fail"
+    poolSize: 1
+  - effectType: 12
+    assetBundleName: "mysekai/effect/site/home/fx_multi_appear_avatar_01"
+    prefabName: "fx_multi_appear_avatar_01"
+    poolSize: 5
+  - effectType: 14
+    assetBundleName: "mysekai/effect/site/common/action/dash"
+    prefabName: "fx_act_user_walking"
+    poolSize: 1
+  - effectType: 17
+    assetBundleName: "mysekai/effect/site/common/action/walk_water"
+    prefabName: "fx_act_user_walking_water"
+    poolSize: 1
+  - effectType: 13
+    assetBundleName: "mysekai/ui_anim/camera_switching_avatar"
+    prefabName: "fx_mysekai_camera_switching_avatar"
+    poolSize: 1
+  - effectType: 15
+    assetBundleName: "mysekai/effect/site/home/fx_act_user_craft"
+    prefabName: "fx_act_user_craft"
+    poolSize: 1
+  - effectType: 16
+    assetBundleName: "mysekai/effect/site/harvest/action/fx_act_user_flying"
+    prefabName: "fx_act_user_flying"
+    poolSize: 1
+  - effectType: 115
+    assetBundleName: "mysekai/effect/site/harvest/object/hit/fx_hit_rock_last_01"
+    prefabName: "fx_hit_rock_last_01"
+    poolSize: 3
+  - effectType: 125
+    assetBundleName: "mysekai/effect/site/harvest/object/hit/fx_hit_wood_last_01"
+    prefabName: "fx_hit_wood_last_01"
+    poolSize: 3
+  - effectType: 131
+    assetBundleName: "mysekai/effect/site/harvest/object/delete/fx_delete_rock_01"
+    prefabName: "fx_delete_rock_01"
+    poolSize: 3
+  - effectType: 101
+    assetBundleName: "mysekai/effect/site/harvest/object/hit/fx_hit_grass_nomal_01"
+    prefabName: "fx_hit_grass_nomal_01"
+    poolSize: 3
+  - effectType: 121
+    assetBundleName: "mysekai/effect/site/harvest/object/hit/fx_hit_wood_nomal_01"
+    prefabName: "fx_hit_wood_nomal_01"
+    poolSize: 3
+  - effectType: 122
+    assetBundleName: "mysekai/effect/site/harvest/object/hit/fx_hit_wood_nomal_02"
+    prefabName: "fx_hit_wood_nomal_02"
+    poolSize: 3
+  - effectType: 123
+    assetBundleName: "mysekai/effect/site/harvest/object/hit/fx_hit_wood_nomal_03"
+    prefabName: "fx_hit_wood_nomal_03"
+    poolSize: 3
+  - effectType: 124
+    assetBundleName: "mysekai/effect/site/harvest/object/hit/fx_hit_wood_nomal_04"
+    prefabName: "fx_hit_wood_nomal_04"
+    poolSize: 3
+  - effectType: 111
+    assetBundleName: "mysekai/effect/site/harvest/object/hit/fx_hit_rock_nomal_01"
+    prefabName: "fx_hit_rock_nomal_01"
+    poolSize: 3
+  - effectType: 112
+    assetBundleName: "mysekai/effect/site/harvest/object/hit/fx_hit_rock_nomal_02"
+    prefabName: "fx_hit_rock_nomal_02"
+    poolSize: 3
+  - effectType: 113
+    assetBundleName: "mysekai/effect/site/harvest/object/hit/fx_hit_rock_nomal_03"
+    prefabName: "fx_hit_rock_nomal_03"
+    poolSize: 3
+  - effectType: 114
+    assetBundleName: "mysekai/effect/site/harvest/object/hit/fx_hit_rock_nomal_04"
+    prefabName: "fx_hit_rock_nomal_04"
+    poolSize: 3
+  - effectType: 132
+    assetBundleName: "mysekai/effect/site/harvest/object/delete/fx_delete_wood_01"
+    prefabName: "fx_delete_wood_01"
+    poolSize: 3
+  - effectType: 141
+    assetBundleName: "mysekai/effect/site/harvest/object/hit/fx_hit_common_boost_01"
+    prefabName: "fx_hit_common_boost_01"
+    poolSize: 3
+  - effectType: 142
+    assetBundleName: "mysekai/effect/site/harvest/action/fx_act_common_boost_01"
+    prefabName: "fx_act_common_boost_01"
+    poolSize: 3
+  - effectType: 143
+    assetBundleName: "mysekai/effect/site/harvest/object/hit/fx_hit_common_boost_02"
+    prefabName: "fx_hit_common_boost_02"
+    poolSize: 3
+  - effectType: 133
+    assetBundleName: "mysekai/effect/site/harvest/object/delete/fx_delete_barrel_01"
+    prefabName: "fx_delete_barrel_01"
+    poolSize: 3
