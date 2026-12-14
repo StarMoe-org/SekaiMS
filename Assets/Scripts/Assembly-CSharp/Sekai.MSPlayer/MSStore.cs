@@ -61,7 +61,7 @@ namespace Sekai.MSPlayer
 		/// <summary>Canvases made at the workbench: each is one fixture showing one card's picture (normal or trained).</summary>
 		public static UserMysekaiCanvas[] LoadCanvases() => Load<UserMysekaiCanvas[]>(CanvasesFile) ?? new UserMysekaiCanvas[0];
 
-		/// <summary>Adds made canvases (up to the ×999 every other fixture has); gives all of them.</summary>
+		/// <summary>Adds made canvases (up to the ×9999 every other fixture starts with); gives all of them.</summary>
 		public static UserMysekaiCanvas[] AddCanvases(int fixtureId, int cardId, bool trained, int quantity)
 		{
 			List<UserMysekaiCanvas> canvases = LoadCanvases().ToList();
@@ -76,6 +76,20 @@ namespace Sekai.MSPlayer
 			UserMysekaiCanvas[] all = canvases.ToArray();
 			Save(CanvasesFile, all);
 			return all;
+		}
+
+		// ------------------------------------------------------------------ fixtures made at the workbench
+
+		private const string CraftedFixturesFile = "mysekai/crafted-fixtures.bin";
+
+		/// <summary>Fixtures made at the workbench, each fixture and colour with how many: on top of the ones owned at start.</summary>
+		public static UserMysekaiFixture[] LoadCraftedFixtures() => Load<UserMysekaiFixture[]>(CraftedFixturesFile) ?? new UserMysekaiFixture[0];
+
+		public static void AddCraftedFixture(UserMysekaiFixture made)
+		{
+			List<UserMysekaiFixture> crafted = LoadCraftedFixtures().ToList();
+			MSMock.AddFixtures(crafted, new[] { made });
+			Save(CraftedFixturesFile, crafted.ToArray());
 		}
 
 		// ------------------------------------------------------------------ layouts

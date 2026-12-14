@@ -131,7 +131,7 @@ public static class MysekaiUserDataUtility
 	}
 
 	/// <summary>
-	/// SekaiMS: every fixture is owned ×999 (about 2.9 million in all), far past the game's chest (99,999 at the top level),
+	/// SekaiMS: every fixture is owned ×9999 (about 29 million in all), far past the game's chest (99,999 at the top level),
 	/// which would keep the workbench from making anything ("WORD_TOTAL_FURNITURE_IS_CREATED"). The chest has no limit here.
 	/// </summary>
 	public const int CreativeFixtureCapacity = 100000000;

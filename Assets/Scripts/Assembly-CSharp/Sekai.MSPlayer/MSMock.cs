@@ -19,8 +19,11 @@ namespace Sekai.MSPlayer
 	{
 		public const long MockUserId = 1000000000000001L;
 
-		/// <summary>Owned count of every fixture: the edit list offers quantity minus placed (master possession limit is 99999).</summary>
-		public const int FixtureQuantity = 999;
+		/// <summary>
+		/// Owned count of every fixture in every colour at start (2,885 of them: about 29 million in all, the chest has no limit
+		/// here); the edit list offers quantity minus placed, and the workbench makes more (MSStore.AddCraftedFixture).
+		/// </summary>
+		public const int FixtureQuantity = 9999;
 
 		public const int MaterialQuantity = 9999;
 
@@ -205,6 +208,8 @@ namespace Sekai.MSPlayer
 					}
 				}
 			}
+			// With the ones made at the workbench in earlier runs.
+			AddFixtures(fixtures, MSStore.LoadCraftedFixtures());
 			s.userMysekaiFixtures = fixtures.ToArray();
 			s.userMysekaiCanvases = MSStore.LoadCanvases();
 
@@ -213,7 +218,7 @@ namespace Sekai.MSPlayer
 			s.userMysekaiMaterialPossession = new UserMysekaiMaterialPossession { quantity = 0 };
 			s.userMysekaiTools = Table(masterDir, "mysekaiTools")
 				.Select(t => new UserMysekaiTool { mysekaiToolId = Int(t, "id"), quantity = 1, durability = Math.Max(1, Int(t, "maxDurability")), lastObtainedAt = now }).ToArray();
-			// Every blueprint, so the workbench lists everything (crafting itself changes nothing: all is owned already).
+			// Every blueprint, so the workbench lists everything (MSServer.Craft: a made fixture adds to the owned ones).
 			s.userMysekaiBlueprints = Ids(masterDir, "mysekaiBlueprints").Select(id => new UserMysekaiBlueprint { mysekaiBlueprintId = id, obtainedAt = now }).ToArray();
 			s.userMysekaiMusicRecords = Ids(masterDir, "mysekaiMusicRecords").Select(id => new UserMysekaiMusicRecord { mysekaiMusicRecordId = id, obtainedAt = now }).ToArray();
 			s.userMysekaiPhenomenas = Ids(masterDir, "mysekaiPhenomenas").Select(id => new UserMysekaiPhenomena { mysekaiPhenomenaId = id, obtainedAt = now }).ToArray();
@@ -254,6 +259,29 @@ namespace Sekai.MSPlayer
 			int MaxStamina(string type) => Table(masterDir, "mysekaiStaminas").Where(t => (string)t["mysekaiStaminaType"] == type).Select(t => Int(t, "maxStamina")).DefaultIfEmpty(1000).First();
 			s.userMysekaiStamina = new UserMysekaiStamina { normalStamina = MaxStamina("normal"), enhanceStamina = MaxStamina("enhance"), boostStamina = MaxStamina("boost") };
 			s.userMysekaiVisitSetting = new UserMysekaiVisitSetting { mysekaiRoomAcceptUserType = MysekaiRoomAcceptUserType.reject.ToString() };
+		}
+
+		/// <summary>
+		/// Adds made fixtures to the owned ones, each as a new entry (the game's list is not changed in place): to its fixture
+		/// and colour, or listed on its own when that colour is not owned yet.
+		/// </summary>
+		public static void AddFixtures(List<UserMysekaiFixture> owned, IEnumerable<UserMysekaiFixture> made)
+		{
+			foreach (UserMysekaiFixture m in made)
+			{
+				if (m == null || m.quantity <= 0) continue;
+				int i = owned.FindIndex(f => f.mysekaiFixtureId == m.mysekaiFixtureId && f.textureId == m.textureId);
+				UserMysekaiFixture had = i >= 0 ? owned[i] : null;
+				var sum = new UserMysekaiFixture
+				{
+					mysekaiFixtureId = m.mysekaiFixtureId,
+					textureId = m.textureId,
+					quantity = (had != null ? had.quantity : 0) + m.quantity,
+					lastObtainedAt = Math.Max(had != null ? had.lastObtainedAt : 0, m.lastObtainedAt)
+				};
+				if (i >= 0) owned[i] = sum;
+				else owned.Add(sum);
+			}
 		}
 
 		// ------------------------------------------------------------------ PostUserMysekaiApi

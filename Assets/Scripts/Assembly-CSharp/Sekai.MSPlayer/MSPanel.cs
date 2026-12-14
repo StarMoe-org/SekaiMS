@@ -254,22 +254,11 @@ namespace Sekai.MSPlayer
 			changed |= Pick(ref MSQuality.FxaaIndex, G.LSegmented(MSQuality.FxaaLabels, MSQuality.FxaaIndex, 40f));
 			G.LCaption("帧率上限");
 			changed |= Pick(ref MSQuality.FpsIndex, G.LSegmented(MSQuality.FpsLabels, MSQuality.FpsIndex, 40f));
-			changed |= Switch(ref MSQuality.VSync, G.LSwitchRow("垂直同步", MSQuality.VSync, "跟显示器刷新同步，画面不撕裂", false, true));
+			if (!MSQuality.Phone) changed |= Switch(ref MSQuality.VSync, G.LSwitchRow("垂直同步", MSQuality.VSync, "跟显示器刷新同步，画面不撕裂", false, true));
 			changed |= Switch(ref MSQuality.Shadows, G.LSwitchRow("阴影", MSQuality.Shadows, null, true, true));
 			changed |= Switch(ref MSQuality.CloudShadows, G.LSwitchRow("云影", MSQuality.CloudShadows, "地面上飘过的云的影子", true, true));
 			changed |= Switch(ref MSQuality.Post, G.LSwitchRow("后期效果", MSQuality.Post, "雾、光晕、体积光等", true));
-			G.LSeparator();
-			G.LHeading("自由镜头", "F2 开关 · Esc 退出");
-			bool free = MSFreeCam.Active;
-			GUI.enabled = !MSVR.On && (free || MSFreeCam.CanEnter);
-			if (G.LButton(free ? "退出自由镜头" : "进入自由镜头", ReSekaiIcon.Camera, G.Look.Panel, free)) MSFreeCam.Toggle();
-			GUI.enabled = true;
-			G.LCaption(free ? "WASD 移动 · E/Q 升降 · 拖动转向 · 滚轮前后 · Shift 快 / Ctrl 慢" : "只在场地上自由走动时可用");
-			if (free)
-			{
-				MSFreeCam.Speed = G.LSliderRow("移动速度", MSFreeCam.Speed.ToString("0.0") + " m/s", MSFreeCam.Speed, 0.5f, 20f, "恢复默认", 4f);
-				MSFreeCam.Fov = G.LSliderRow("视野", Mathf.RoundToInt(MSFreeCam.Fov) + "°", MSFreeCam.Fov, 15f, 100f, "恢复默认", 45f);
-			}
+			if (!MSQuality.Phone) DrawFreeCam();
 			DrawVR();
 			G.LSeparator();
 			G.LHeading("截图", "相机按钮存不带界面的 PNG");
@@ -277,8 +266,9 @@ namespace Sekai.MSPlayer
 			G.LCaption("截图倍率（相机按钮和拍照模式）");
 			changed |= Pick(ref MSQuality.ShotIndex, G.LSegmented(MSQuality.ShotLabels, MSQuality.ShotIndex, 40f));
 			if (MSQuality.ShotIndex == 2) G.LCaption("4× 很占显存，显卡较弱时可能卡顿", G.WarnColor);
-			changed |= Switch(ref MSQuality.PhotoPng, G.LSwitchRow("拍照时另存 PNG", MSQuality.PhotoPng, "相册之外，再存一份到 图片\\SekaiMS"));
-			if (G.LButton("打开截图文件夹", ReSekaiIcon.Folder))
+			string copyTo = MSAndroidFiles.Active ? "手机相册的 " + MSAndroidFiles.PictureFolder : "图片\\SekaiMS";
+			changed |= Switch(ref MSQuality.PhotoPng, G.LSwitchRow("拍照时另存 PNG", MSQuality.PhotoPng, "相册之外，再存一份到 " + copyTo));
+			if (!MSAndroidFiles.Active && G.LButton("打开截图文件夹", ReSekaiIcon.Folder))
 			{
 				System.IO.Directory.CreateDirectory(MSShot.Folder);
 				Application.OpenURL(new System.Uri(MSShot.Folder).AbsoluteUri);
@@ -297,6 +287,23 @@ namespace Sekai.MSPlayer
 				if (now == value) return false;
 				value = now;
 				return true;
+			}
+		}
+
+		/// <summary>The free camera moves with the keyboard, so phones go without it.</summary>
+		private static void DrawFreeCam()
+		{
+			G.LSeparator();
+			G.LHeading("自由镜头", "F2 开关 · Esc 退出");
+			bool free = MSFreeCam.Active;
+			GUI.enabled = !MSVR.On && (free || MSFreeCam.CanEnter);
+			if (G.LButton(free ? "退出自由镜头" : "进入自由镜头", ReSekaiIcon.Camera, G.Look.Panel, free)) MSFreeCam.Toggle();
+			GUI.enabled = true;
+			G.LCaption(free ? "WASD 移动 · E/Q 升降 · 拖动转向 · 滚轮前后 · Shift 快 / Ctrl 慢" : "只在场地上自由走动时可用");
+			if (free)
+			{
+				MSFreeCam.Speed = G.LSliderRow("移动速度", MSFreeCam.Speed.ToString("0.0") + " m/s", MSFreeCam.Speed, 0.5f, 20f, "恢复默认", 4f);
+				MSFreeCam.Fov = G.LSliderRow("视野", Mathf.RoundToInt(MSFreeCam.Fov) + "°", MSFreeCam.Fov, 15f, 100f, "恢复默认", 45f);
 			}
 		}
 

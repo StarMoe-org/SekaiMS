@@ -155,7 +155,7 @@ namespace Sekai.Mysekai.Inventory
 
 		public void SetRecycleButtonState(bool state)
 		{
-			// SekaiMS: everything is owned ×999 and nothing is disassembled: no recycle button, no "can't recycle" note.
+			// SekaiMS: everything is owned ×9999 and nothing is disassembled: no recycle button, no "can't recycle" note.
 			_recycleButton.SetActive(isActive: false);
 			_canNotRecycleInfo.SetActive(value: false);
 		}

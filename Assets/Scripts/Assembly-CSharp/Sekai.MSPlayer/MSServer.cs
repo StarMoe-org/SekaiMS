@@ -62,7 +62,7 @@ namespace Sekai.MSPlayer
 				Answer = (r, m) => Invite(int.Parse(m.Groups[1].Value)) },
 			new Route { Method = APICoreParam.Method.POST, Path = new Regex(@"^user/\d+/mysekai/bulk-harvest$"),
 				Answer = (r, m) => BulkHarvest((UserMysekaiSiteBulkHarvestRequest)r) },
-			// The workbench (MysekaiCraftService): everything else is owned ×999 already; a canvas is made for a card.
+			// The workbench (MysekaiCraftService): a fixture or a canvas (for a card) is made and kept.
 			new Route { Method = APICoreParam.Method.POST, Path = new Regex(@"^user/\d+/mysekai/craft$"),
 				Answer = (r, m) => Craft((UserMysekaiCraftRequest)r) },
 			// The record player: put a record on, take it off.
@@ -229,17 +229,40 @@ namespace Sekai.MSPlayer
 		}
 
 		/// <summary>
-		/// The workbench. Fixtures and tools are owned ×999 already (nothing to add); a canvas is made for the card picked
-		/// after "メンバー選択へ" and kept (mysekai/canvases.bin). Materials stay full.
+		/// The workbench: the fixture in the colour picked is made as many times as asked and kept (mysekai/crafted-fixtures.bin);
+		/// a canvas is made for the card picked after "メンバー選択へ" (mysekai/canvases.bin). Materials stay full; tools never
+		/// wear out (owned already).
 		/// </summary>
 		private static SuiteUser Craft(UserMysekaiCraftRequest request)
 		{
-			if (request.cardId == null) return new SuiteUser();
 			JObject blueprint = MSMock.Table(MSCdn.MasterDir(EnvironmentConfig.VersionData.DataVersion), "mysekaiBlueprints")
 				.FirstOrDefault(b => (b.Value<int?>("id") ?? 0) == request.blueprintId);
-			if (blueprint == null || (string)blueprint["mysekaiCraftType"] != "mysekai_canvas") return new SuiteUser();
-			int fixtureId = blueprint.Value<int?>("craftTargetId") ?? 0;
-			return new SuiteUser { userMysekaiCanvases = MSStore.AddCanvases(fixtureId, request.cardId.Value, request.isSpecialTraining == true, request.quantity) };
+			if (blueprint == null) return new SuiteUser();
+			int targetId = blueprint.Value<int?>("craftTargetId") ?? 0;
+			int quantity = Math.Max(1, request.quantity);
+			switch ((string)blueprint["mysekaiCraftType"])
+			{
+				case "mysekai_fixture":
+				{
+					// CraftPreview sends no colour for a fixture that has one only (and 1 for a bad one): textureId 1.
+					var made = new UserMysekaiFixture
+					{
+						mysekaiFixtureId = targetId,
+						textureId = request.textureId > 0 ? request.textureId.Value : 1,
+						quantity = quantity,
+						lastObtainedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+					};
+					MSStore.AddCraftedFixture(made);
+					List<UserMysekaiFixture> owned = (Users.UserMysekaiFixtures ?? new UserMysekaiFixture[0]).ToList();
+					MSMock.AddFixtures(owned, new[] { made });
+					return new SuiteUser { userMysekaiFixtures = owned.ToArray() };
+				}
+				case "mysekai_canvas":
+					if (request.cardId == null) return new SuiteUser();
+					return new SuiteUser { userMysekaiCanvases = MSStore.AddCanvases(targetId, request.cardId.Value, request.isSpecialTraining == true, quantity) };
+				default:
+					return new SuiteUser();
+			}
 		}
 
 		/// <summary>The client already rolled the drops it gathers; they come back as obtained (quantities stay full).</summary>

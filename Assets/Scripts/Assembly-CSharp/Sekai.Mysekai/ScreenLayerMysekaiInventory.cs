@@ -279,7 +279,7 @@ namespace Sekai.Mysekai
 
 		private void UpdateLimitText(global::Sekai.Mysekai.ContentList.ContentListType contentListType)
 		{
-			// SekaiMS: everything is owned ×999 with no chest limit, so the "所持 n/limit" line only overflowed.
+			// SekaiMS: everything is owned ×9999 with no chest limit, so the "所持 n/limit" line only overflowed.
 			_chestLimitTextRoot.SetActive(value: false);
 		}
 

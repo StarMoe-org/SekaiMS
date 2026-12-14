@@ -20,13 +20,18 @@ namespace Sekai.MSPlayer
 		private static readonly float[] Scales = { 0f, 0.5f, 0.75f, 1f, 1.5f, 2f };
 		public static readonly string[] FxaaLabels = { "跟随游戏", "关", "低", "中", "高" };
 		public static readonly string[] FpsLabels = { "跟随游戏", "30", "60", "120", "刷新率", "不限" };
-		public static readonly string[] ShotLabels = { "1×", "2×", "4×" };
+		private static readonly string[] AllShotLabels = { "1×", "2×", "4×" }, PhoneShotLabels = { "1×", "2×" };
+		/// <summary>4× is left out on phones (its buffers are too big for their memory).</summary>
+		public static string[] ShotLabels => Phone ? PhoneShotLabels : AllShotLabels;
 		private static readonly int[] ShotScales = { 1, 2, 4 };
 
 		public static int ScaleIndex, FxaaIndex, FpsIndex, ShotIndex;
 		public static bool VSync, Shadows = true, CloudShadows = true, Post = true, PhotoPng = true;
 
 		private static bool loaded;
+
+		/// <summary>Android: no keyboard (no free camera), no vsync switch (the system always syncs), shots go to the gallery.</summary>
+		public static bool Phone => Application.platform == RuntimePlatform.Android;
 
 		private static string FilePath => Path.Combine(ReSekai.ReSekaiPaths.User, "ms-display.json");
 
@@ -41,7 +46,7 @@ namespace Sekai.MSPlayer
 				ScaleIndex = Index((int?)o["scale"], Scales.Length);
 				FxaaIndex = Index((int?)o["fxaa"], FxaaLabels.Length);
 				FpsIndex = Index((int?)o["fps"], FpsLabels.Length);
-				ShotIndex = Index((int?)o["shot"], ShotScales.Length);
+				ShotIndex = Index((int?)o["shot"], ShotLabels.Length);
 				VSync = (bool?)o["vsync"] ?? false;
 				Shadows = (bool?)o["shadows"] ?? true;
 				CloudShadows = (bool?)o["cloud_shadows"] ?? true;
@@ -107,7 +112,7 @@ namespace Sekai.MSPlayer
 		public static int ShotScale(int width, int height)
 		{
 			Load();
-			int n = ShotScales[ShotIndex];
+			int n = ShotScales[Mathf.Min(ShotIndex, ShotLabels.Length - 1)];
 			while (n > 1 && Mathf.Max(width, height) * n > SystemInfo.maxTextureSize) n /= 2;
 			return n;
 		}
@@ -120,7 +125,7 @@ namespace Sekai.MSPlayer
 	/// </summary>
 	public static class MSShot
 	{
-		/// <summary>Pictures\SekaiMS on PC (ReSekaiPaths adds the product folder).</summary>
+		/// <summary>Pictures\SekaiMS on PC (ReSekaiPaths adds the product folder); on Android the app's folder, before the gallery.</summary>
 		public static string Folder => ReSekai.ReSekaiPaths.Pictures;
 
 		public static float BeginScale(int n)
@@ -144,12 +149,18 @@ namespace Sekai.MSPlayer
 			RTHandles.ResetReferenceSize(Mathf.Max(1, Mathf.FloorToInt(scale * Screen.width)), Mathf.Max(1, Mathf.FloorToInt(scale * Screen.height)));
 		}
 
-		/// <summary>Writes a PNG to Pictures\SekaiMS and says so on screen.</summary>
+		/// <summary>Writes a PNG to Pictures\SekaiMS (on Android 10+ the gallery's Pictures/SekaiMS) and says so on screen.</summary>
 		public static string Save(byte[] png, string prefix)
 		{
 			Directory.CreateDirectory(Folder);
 			string path = Path.Combine(Folder, $"{prefix}_{DateTime.Now:yyyyMMdd_HHmmss_fff}.png");
 			File.WriteAllBytes(path, png);
+			if (MSAndroidFiles.Active)
+			{
+				string shown = MSAndroidFiles.Publish(path);
+				MSPanel.Toast(shown == path ? "已保存到 " + path : "已保存到相册 " + shown);
+				return shown;
+			}
 			string pictures = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
 			MSPanel.Toast("已保存到 " + (!string.IsNullOrEmpty(pictures) && path.StartsWith(pictures) ? "图片" + path.Substring(pictures.Length) : path));
 			return path;
