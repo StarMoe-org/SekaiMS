@@ -352,12 +352,10 @@ namespace Sekai.Mysekai
 					}
 					masterMusicVocalModel = mv;
 				}
-				if (masterMusicVocalModel.SpecialSeasonId >= 1)
+				// ReSekai: the April Fools versions are listed all year (the game: only in their season, where they still come first).
+				if (masterMusicVocalModel.SpecialSeasonId >= 1 && flag && mv.SpecialSeasonId == num2)
 				{
-					if (flag && mv.SpecialSeasonId == num2)
-					{
-						list.Insert(0, CreateBGMSelectChangeVocalListCellData(userMusic, mv, selectedVocalId, onSelected));
-					}
+					list.Insert(0, CreateBGMSelectChangeVocalListCellData(userMusic, mv, selectedVocalId, onSelected));
 				}
 				else
 				{

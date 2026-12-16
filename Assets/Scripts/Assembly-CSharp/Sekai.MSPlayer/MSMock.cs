@@ -130,6 +130,9 @@ namespace Sekai.MSPlayer
 			};
 			s.userCharacters = M.GetMasterGameCharacterList().Select(c => new UserCharacter { userId = MockUserId, characterId = c.id, characterRank = 1 }).ToArray();
 			s.userMusics = M.GetMasterMusicAllMap().Keys.Select(id => new UserMusic { musicId = id }).ToArray();
+			// Every vocal version owned: the record player locks the ones that are not and leaves out the Connect Live ones.
+			s.userMusicVocals = (M.GetMasterMusicVocalAll() ?? new MasterMusicVocal[0])
+				.Select(v => new UserMusicVocal { musicId = v.musicId, musicVocalId = v.id }).ToList();
 
 			// --- 3D costumes (as SekaiMV): every costume available, each character in the game's default setup per unit ---
 			s.userCostume3dStatuses = M.GetMasterCostume3DMap().Keys
