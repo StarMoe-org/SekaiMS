@@ -33,7 +33,7 @@ namespace ReSekai
 		{
 			get
 			{
-				if (index < 0) index = Mathf.Clamp(PlayerPrefs.GetInt(Pref, 0), 0, Names.Length - 1);
+				if (index < 0) index = Mathf.Clamp(ReSekaiShared.Int(ReSekaiShared.AssetSource, PlayerPrefs.GetInt(Pref, 0)), 0, Names.Length - 1);
 				return index;
 			}
 			set
@@ -42,6 +42,7 @@ namespace ReSekai
 				fellBack = false;
 				PlayerPrefs.SetInt(Pref, index);
 				PlayerPrefs.Save();
+				ReSekaiShared.Follow(ReSekaiShared.AssetSource, index);
 			}
 		}
 

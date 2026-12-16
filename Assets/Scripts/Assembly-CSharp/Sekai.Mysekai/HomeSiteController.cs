@@ -19,6 +19,9 @@ namespace Sekai.Mysekai
 	{
 		private SiteLayoutEditor _editor;
 
+		// SekaiMS: the remote control's layout tool (MSLayout).
+		internal SiteLayoutEditor Editor => _editor;
+
 		private NavMeshField _navMeshField;
 
 		private global::UnityEngine.GameObject _fieldRoot;

@@ -21,7 +21,7 @@ namespace ReSekai
 		private const string AgentName = "SekaiMS（世界计划 MySEKAI）";
 
 		private const string McpInstructions = "SekaiMS：《世界计划》的 MySEKAI（自己的セカイ，全部家具已解锁）。完整说明请调用 help 工具（同 GET /help）。先调用 status。"
-			+ "开始页面用 enter 进入（可选天气），进入后用 screenshot 看画面，ui 像人一样点按游戏界面。";
+			+ "开始页面用 enter 进入（可选天气），进入后用 screenshot 看画面，ui 像人一样点按游戏界面。布置家具用 fixtures 查、layout 按坐标摆，看效果用 camera 放镜头。";
 
 		/// <summary>The touches of the ui tool go through the real input path.</summary>
 		static partial void OnCreated(GameObject go)
@@ -48,7 +48,7 @@ namespace ReSekai
 				new Tool { Name = "help", Run = (r, c) => r.Help(c), Schema = Schema("{}"),
 					Description = "完整使用说明（同 GET /help）。第一次使用先读。" },
 				new Tool { Name = "status", Run = (r, c) => r.Status(c), Schema = Schema("{}"),
-					Description = "当前状态：在开始页面（start）、加载（loading）还是 MySEKAI 里（mysekai）；MySEKAI 里给出所在地点和游戏状态。" },
+					Description = "当前状态：在开始页面（start）、加载（loading）还是 MySEKAI 里（mysekai）；MySEKAI 里给出所在地点、游戏状态和镜头（camera）；另有手柄（gamepad、interface_mode、panel_pad、焦点框 nav、按键映射 gamepad_map）与空间音频（spatial_audio）。" },
 				new Tool { Name = "enter", Run = (r, c) => r.EnterMysekai(c),
 					Schema = Schema("{\"weather\":{\"type\":\"integer\",\"description\":\"天气编号（status 的 weathers），不给用开始页面选中的\"}}"),
 					Description = "从开始页面进入 MySEKAI（缺资源会先下载）。立刻返回，用 status 看进度，screen 变成 mysekai 即进入。" },
@@ -84,12 +84,18 @@ namespace ReSekai
 					Schema = Schema("{\"name\":{\"type\":\"string\",\"description\":\"物体名或组件类型名\"},\"depth\":{\"type\":\"integer\",\"default\":4},\"max\":{\"type\":\"integer\",\"default\":200}}"),
 					Description = "诊断：列出某个物体（按名字或组件类型）下面的物体树：是否激活、组件、文字。" },
 				new Tool { Name = "panel", Run = (r, c) => r.Panel(c),
-					Schema = Schema("{\"open\":{\"type\":\"boolean\"},\"scroll\":{\"type\":\"number\",\"description\":\"面板列表往下滚多少（像素，看下面的几节）\"},\"scale\":{\"type\":\"integer\",\"description\":\"渲染分辨率档位 0 跟随游戏 1..5 = 50/75/100/150/200%\"},"
-						+ "\"fxaa\":{\"type\":\"integer\",\"description\":\"0 跟随游戏 1 关 2 低 3 中 4 高\"},\"fps\":{\"type\":\"integer\",\"description\":\"0 跟随游戏 1..5 = 30/60/120/刷新率/不限\"},"
-						+ "\"shot\":{\"type\":\"integer\",\"description\":\"截图倍率 0..2 = 1×/2×/4×\"},\"vsync\":{\"type\":\"boolean\"},\"shadows\":{\"type\":\"boolean\"},"
+					Schema = Schema("{\"open\":{\"type\":\"boolean\"},\"scroll\":{\"type\":\"number\",\"description\":\"面板列表往下滚多少（像素，看下面的几节）\"},\"scale\":{\"type\":\"integer\",\"description\":\"渲染分辨率档位 0 跟随游戏 1..5 = 50/75/100/150/200%（150/200% 受显卡内存所限可能按更低的比例渲染，见 in_effect.render_scale）\"},"
+						+ "\"fxaa\":{\"type\":\"integer\",\"description\":\"0 跟随游戏 1 关 2 低 3 中 4 高\"},"
+						+ "\"frame_rate\":{\"type\":\"integer\",\"description\":\"MySEKAI 的帧率：0 跟随游戏（游戏设置中的 30 或 60），-1 不限，或 30、60 以及不超过显示器刷新率的 120、144、165 和显示器本身的刷新率（返回的 frame_rate_choices）；能整除刷新率时按垂直同步出帧\"},"
+						+ "\"shot\":{\"type\":\"integer\",\"description\":\"截图倍率 0..2 = 1×/2×/4×\"},\"shadows\":{\"type\":\"boolean\"},"
 						+ "\"cloud_shadows\":{\"type\":\"boolean\"},\"post\":{\"type\":\"boolean\"},\"photo_png\":{\"type\":\"boolean\"},"
-						+ "\"freecam\":{\"type\":\"boolean\",\"description\":\"开关自由镜头（移动用 keys 的 move）\"},\"shot_now\":{\"type\":\"boolean\",\"description\":\"按面板的截图倍率截一张不带界面的图\"}}"),
-					Description = "SekaiMS 面板（F1）：开关面板、改扩展画质与截图设置（同面板上的操作，会保存），返回设置和实际生效的值。" },
+						+ "\"freecam\":{\"type\":\"boolean\",\"description\":\"开关自由镜头（移动用 keys 的 move）\"},"
+						+ "\"freecam_fov\":{\"type\":\"number\",\"description\":\"自由镜头的视野（10–110°，同面板的视野滑块，会记住，自由镜头开着时立即生效）；0 恢复为游戏的视野\"},"
+						+ "\"shot_now\":{\"type\":\"boolean\",\"description\":\"按面板的截图倍率截一张不带界面的图\"}}"),
+					Description = "SekaiMS 面板（F1）：开关面板、改扩展画质、帧率、自由镜头视野与截图设置（同面板上的操作，会保存），返回设置和实际生效的值（含实测帧率 measured_fps）。" },
+				new Tool { Name = "spatial_audio", Run = (r, c) => r.SpatialAudio(c),
+					Schema = Schema("{\"mode\":{\"type\":\"string\",\"enum\":[\"off\",\"front\"],\"description\":\"off 关闭；front 游戏声音的左右声道作为前方左右 30° 的两只虚拟音箱\"}}"),
+					Description = "耳机空间音频（只在 macOS，且是带空间音频的版本）：这里改的只用于这次运行，不保存。不给参数只返回当前状态。" },
 				new Tool { Name = "vr", Run = (r, c) => r.VR(c),
 					Schema = Schema("{\"mode\":{\"type\":\"string\",\"enum\":[\"off\",\"preview\",\"steamvr\"],\"description\":\"preview 在窗口里左右眼并排，steamvr 送到头显\"},"
 						+ "\"scale\":{\"type\":\"integer\",\"enum\":[0,1,2],\"description\":\"清晰度：低、中、高\"},"
@@ -105,6 +111,7 @@ namespace ReSekai
 						+ "\"width\":{\"type\":\"integer\",\"default\":1280,\"description\":\"snapshot 的宽度\"}}"),
 					Description = "VR（仅 Windows）：开关预览或 SteamVR、换位置（第一人称/自由）、大小、走动转身，返回状态（每眼分辨率、帧率、头显刷新率、送给 SteamVR 的帧数和错误码、手柄是否连上、头的位置和朝向、角色眼高）。" }
 			};
+			tools.AddRange(LayoutTools());
 			return tools;
 		}
 
@@ -155,8 +162,59 @@ namespace ReSekai
 				o["site"] = sites != null ? sites.CurrentSiteType.ToString() : SceneMysekai.BootData?.SiteType.ToString();
 				GameStateManager states = CP.SingletonMonoBehaviour<GameStateManager>.ExistsInstance ? CP.SingletonMonoBehaviour<GameStateManager>.Instance : null;
 				if (states != null) o["state"] = states.CurrentType.ToString();
+				FieldCamera field = CP.SingletonMonoBehaviour<FieldCameraManager>.ExistsInstance ? CP.SingletonMonoBehaviour<FieldCameraManager>.Instance.FieldCamera : null;
+				if (field != null && field.ViewCamera != null) o["camera"] = CameraJson(field);
 			}
+			PadStatus(o);
+			if (MSSpatialAudio.Supported) o["spatial_audio"] = MSSpatialAudio.Describe();
 			c.Json(o);
+			yield break;
+		}
+
+		/// <summary>For tests: the view in MySEKAI (state, place, direction, field of view) and the free camera's settings.</summary>
+		private static JObject CameraJson(FieldCamera field)
+		{
+			Transform view = field.ViewCamera.transform;
+			Vector3 p = view.position, f = view.forward;
+			return new JObject
+			{
+				["state"] = field.CurrentState.ToString(),
+				["position"] = new JArray(Math.Round(p.x, 3), Math.Round(p.y, 3), Math.Round(p.z, 3)),
+				["forward"] = new JArray(Math.Round(f.x, 3), Math.Round(f.y, 3), Math.Round(f.z, 3)),
+				["fov"] = Math.Round(field.ViewCamera.fieldOfView, 2),
+				["roll"] = Math.Round(MSFreeCam.Roll, 1),
+				["freecam_fov"] = MSFreeCam.RememberedFov,
+				["freecam_speed"] = Math.Round(MSFreeCam.Speed, 2),
+				["freecam_fast"] = MSFreeCam.PadFast
+			};
+		}
+
+		/// <summary>
+		/// The gamepad's part of status (as SekaiMV's): connected and used, whether it drives the interface (the panel),
+		/// the focus ring (null when it is not showing) and the mapping ("default" or the control of each role).
+		/// </summary>
+		private static void PadStatus(JObject o)
+		{
+			o["gamepad"] = ReSekaiGamepad.Connected;
+			o["interface_mode"] = ReSekaiGamepad.InterfaceMode;
+			o["panel_open"] = MSPanel.Open;
+			o["panel_pad"] = MSPanel.PadInterface;
+			o["nav"] = ReSekaiGui.NavFocusInfo;
+			o["nav_controls"] = ReSekaiGui.NavDump;
+			o["gamepad_map"] = ReSekaiGamepad.MapText;
+		}
+
+		/// <summary>Headphone spatial audio: the mode for this run only (never saved), and the stage's state.</summary>
+		private IEnumerator SpatialAudio(Call c)
+		{
+			if (c.Args["mode"] != null)
+			{
+				if (!MSSpatialAudio.Supported) throw new InvalidOperationException("这个版本没有空间音频（只在 macOS，且需要带空间音频的版本）");
+				int index = Array.IndexOf(MSSpatialAudio.Keys, (string)c.Args["mode"]);
+				if (index < 0) throw new ArgumentException("mode 只能是 off、front");
+				MSSpatialAudio.Set((MSSpatialAudio.Mode)index, false);
+			}
+			c.Json(MSSpatialAudio.Describe());
 			yield break;
 		}
 

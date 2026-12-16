@@ -1,6 +1,7 @@
 # glsl2hlsl.py: turns the GLSLPROGRAM blocks of ShaderLab files (GLSL as Unity's HLSLcc writes it for GLES3, variants merged
 # with #if defined(KEYWORD)) into HLSLPROGRAM blocks that Unity compiles for any graphics API. Everything outside
-# GLSLPROGRAM ... ENDGLSL stays byte-identical. Nothing is per shader: unknown constructs stop with an error.
+# GLSLPROGRAM ... ENDGLSL stays byte-identical. Nothing is per shader: unknown constructs stop with an error. Files whose
+# programs need an OpenGL ES only extension (GLES_ONLY below) are left as they are.
 #
 #   python3 glsl2hlsl.py <in.shader> <out.shader>        one file
 #   python3 glsl2hlsl.py --check <files...>             convert in memory, report failures
@@ -326,6 +327,17 @@ class Stage:
     # ---- entry point -----------------------------------------------------------------------------------------
     def entry(self):
         L = []
+        # A variant that never assigns gl_FragDepth must not have a depth output: Metal cannot create a pass that draws
+        # into a target without a depth attachment when its fragment stage writes depth, and nothing is drawn (URP's
+        # CopyDepth writes colour or depth by keyword; 2026-12-15: _CameraDepthTexture stayed empty, so everything that
+        # reads the scene depth saw the far plane). The define goes before each assignment, inside whatever #if the
+        # assignment is in, so the wrapper below follows the variant.
+        if self.kind != 'vertex' and 'gl_FragDepth' in self.builtins:
+            marked = []
+            for line in self.body:
+                if re.search(r'\bgl_FragDepth\s*=(?!=)', line): marked += ['#ifndef RS_DECL_gl_FragDepth', '#define RS_DECL_gl_FragDepth 1', '#endif']
+                marked.append(line)
+            self.body = marked
         if getattr(self, 'inline_clamp', False): L.append('SamplerState sampler_LinearClamp;')
         for g in sorted(self.builtins):
             L.append('static %s %s;' % ({'gl_Position': 'float4', 'gl_FragCoord': 'float4', 'gl_FragDepth': 'float', 'gl_VertexID': 'int', 'gl_InstanceID': 'int'}[g], g))
@@ -378,7 +390,7 @@ class Stage:
                 m = re.match(r'SV_(?:Target|TARGET)(\d)$', n)
                 if not m: raise Fail('fragment output ' + n)
                 W.append('\t%s %s : SV_Target%s;' % (widest(self.outs[n][0], n), n, m.group(1)))
-            if 'gl_FragDepth' in self.builtins: W.append('\tfloat rs_depth : SV_Depth;')
+            if 'gl_FragDepth' in self.builtins: W += guard('gl_FragDepth', '\tfloat rs_depth : SV_Depth;')
             W.append('};')
             W.append('rs_FOut rs_frag(rs_V2F i) {')
             for n in self.prog.varyings:
@@ -386,7 +398,7 @@ class Stage:
             if 'gl_FragCoord' in self.builtins: W.append('\tgl_FragCoord = float4(i.rs_pos.xyz, 1.0 / i.rs_pos.w);   // GL keeps 1/w there')
             W.append('\trs_main();\n\trs_FOut o = (rs_FOut)0;')
             for n in targets: W += guard(n, '\to.%s = rs_pad(%s);' % (n, n) if len(self.outs[n][0]) > 1 else '\to.%s = %s;' % (n, n))
-            if 'gl_FragDepth' in self.builtins: W.append('\to.rs_depth = gl_FragDepth;')
+            if 'gl_FragDepth' in self.builtins: W += guard('gl_FragDepth', '\to.rs_depth = gl_FragDepth;')
             W.append('\treturn o;\n}')
         self.wrapper = W
 
@@ -444,7 +456,14 @@ class Program:
             L.append('#endif')
         return '\n'.join(L)
 
+# Android's external images (the GL_OES_EGL_image_external extension: surfaces of the camera and the video decoder) exist
+# in OpenGL ES only. A program written for them has nothing to become on another graphics API, so its file stays as it is:
+# no program there, as on any device without the extension.
+GLES_ONLY = 'GL_OES_EGL_image_external'
+class Skip(Exception): pass
+
 def convert_file(text):
+    if GLES_ONLY in text: raise Skip('uses ' + GLES_ONLY + ' (OpenGL ES only), left as it is')
     def rep(m):
         # the ShaderLab state of the pass this program belongs to (read only)
         head = text[text.rfind('Pass {', 0, m.start()):m.start()]
@@ -457,20 +476,23 @@ def convert_file(text):
 if __name__ == '__main__':
     if sys.argv[1] == '--inplace':
         files = [l.rstrip('\n') for l in open(sys.argv[2], encoding='utf-8') if l.strip()]
-        done, bad = {}, []
+        done, bad, left = {}, [], []
         for f in files:
             try: done[f] = convert_file(open(f, encoding='utf-8').read())[0]
+            except Skip as e: left.append('%s: %s' % (f, e))
             except Fail as e: bad.append('%s: %s' % (f, e))
         if bad:
             print('\n'.join(bad)); print('%d of %d shaders cannot be converted; nothing was changed' % (len(bad), len(files))); sys.exit(1)
         for f, text in done.items(): open(f, 'w', encoding='utf-8').write(text)
-        print('%d shaders converted to HLSL' % len(done))
+        if left: print('\n'.join(left))
+        print('%d shaders converted to HLSL' % len(done) + (', %d left as GLSL' % len(left) if left else ''))
     elif sys.argv[1] == '--check':
-        bad = 0
+        bad = left = 0
         for f in sys.argv[2:]:
             try: convert_file(open(f, encoding='utf-8').read())
+            except Skip as e: left += 1; print('LEFT %s: %s' % (f, e))
             except Fail as e: bad += 1; print('FAIL %s: %s' % (f, e))
-        print('%d of %d failed' % (bad, len(sys.argv) - 2))
+        print('%d of %d failed' % (bad, len(sys.argv) - 2) + (', %d left as GLSL' % left if left else ''))
     else:
         new, n = convert_file(open(sys.argv[1], encoding='utf-8').read())
         open(sys.argv[2], 'w', encoding='utf-8').write(new)

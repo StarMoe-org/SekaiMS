@@ -72,9 +72,14 @@ namespace Sekai.MSPlayer
 				SetMasterUrl = url => EnvironmentConfig.MasterDataBaseUrl = url,
 				SourceNames = EnvironmentConfig.MasterDataSourceNames,
 				SourceUrls = EnvironmentConfig.MasterDataSourceUrls,
-				Sync = force => SyncAsync(force).Forget(),
+				// A sync the user asks for also asks the servers again for the files they refused (MSCdn.ForgetRefused).
+				Sync = force =>
+				{
+					MSCdn.ForgetRefused();
+					SyncAsync(force).Forget();
+				},
 				CacheCleaned = () => CP.SingletonMonoBehaviour<AssetBundleManager>.Instance.ClearCache(),
-				RemoteCan = "进入 MySEKAI、截图、像人一样点按界面"
+				RemoteCan = "进入 MySEKAI、截图、像人一样点按界面、布置家具、移动镜头"
 			});
 		}
 
@@ -100,11 +105,22 @@ namespace Sekai.MSPlayer
 		private void OnDestroy()
 		{
 			launcher.Dispose();
+			// The focus ring's state is static (ReSekaiGui): cleared with the page (unloaded with Title.unity on the way into
+			// MySEKAI), so nothing of it carries over, as in SekaiMV's list; back here the first push shows the ring again.
+			G.NavClear();
 		}
 
 		private void Update()
 		{
-			if (Input.GetKeyDown(KeyCode.Escape)) launcher.Back();
+			// A gamepad moves the focus ring through the page and the settings (south presses); east goes back like Escape.
+			// On the start page the pad always drives the interface (MSPanel only takes it inside MySEKAI).
+			bool pad = ReSekaiGamepad.Connected;
+			if (pad)
+			{
+				ReSekaiGamepad.InterfaceMode = true;
+				ReSekaiPadNav.Feed();
+			}
+			if (Input.GetKeyDown(KeyCode.Escape) || (pad && ReSekaiGamepad.RawPressed(ReSekaiGamepad.Control.East))) launcher.Back();
 		}
 
 		// ------------------------------------------------------------------ work
@@ -147,13 +163,11 @@ namespace Sekai.MSPlayer
 			WordingManager.AddMasterWording();
 			MSMock.Use(MasterDir);
 			BuildPhenomenas();
+			// Files the servers refused for this manifest in an earlier run are neither counted nor asked for again.
+			MSCdn.LoadRefused();
 			CountMissing();
-			if (online)
-			{
-				launcher.Status = missingCount > 0
-					? $"就绪  数据 {EnvironmentConfig.VersionData.DataVersion}  第一次进入要下载 {missingCount} 个文件（约 {missingMb:F0} MB）"
-					: $"就绪  数据 {EnvironmentConfig.VersionData.DataVersion}";
-			}
+			// The download still to do is said once, by the note beside 进入 MySEKAI (DrawEnter), not in this message too.
+			if (online) launcher.Status = $"就绪  数据 {EnvironmentConfig.VersionData.DataVersion}";
 			ready = true;
 		}
 
@@ -244,6 +258,19 @@ namespace Sekai.MSPlayer
 			}
 		}
 
+		/// <summary>
+		/// The weather's name in Chinese, by master mysekaiPhenomenas id (7.2.0.x: 1 晴れ … 17 虹); a weather added later, or a
+		/// name that no longer matches its id, shows the master's own name.
+		/// </summary>
+		private static string WeatherName(int id, string masterName)
+		{
+			int i = id - 1;
+			return i >= 0 && i < WeatherJapanese.Length && WeatherJapanese[i] == masterName ? WeatherChinese[i] : masterName;
+		}
+
+		private static readonly string[] WeatherJapanese = { "晴れ", "夕焼け", "夜", "夏日", "満月", "雨", "雨の夜", "雷", "流星群", "雪", "雪降る夜", "シャボン", "宇宙", "セカイ", "雲", "水中", "虹" };
+		private static readonly string[] WeatherChinese = { "晴天", "晚霞", "晴夜", "夏日", "满月", "雨天", "雨夜", "雷电", "流星雨", "雪天", "雪夜", "肥皂泡", "宇宙", "SEKAI", "云", "水下", "彩虹" };
+
 		private void OnGUI()
 		{
 			Rect body = launcher.Begin();
@@ -253,65 +280,96 @@ namespace Sekai.MSPlayer
 			}
 			else
 			{
+				// One card in the middle of the page, as tall as what it holds (a short page: the whole height, scrolled).
 				float w = Mathf.Min(body.width, 980f);
-				DrawMain(new Rect(body.x + Mathf.Round((body.width - w) / 2f), body.y, w, body.height));
+				float h = Mathf.Min(body.height, mainHeight > 0f ? mainHeight : body.height);
+				DrawMain(new Rect(body.x + Mathf.Round((body.width - w) / 2f), body.y + Mathf.Round((body.height - h) * 0.4f), w, h));
 			}
 			launcher.End();
 		}
 
+		/// <summary>The height the card needs for its header, the weather tiles and the bar (measured while drawing).</summary>
+		private float mainHeight;
+
+		private static Color PeriodColor(string period)
+		{
+			switch (period)
+			{
+			case "daytime": return G.Hex(0xF5B83D);
+			case "evening": return G.Hex(0xF2835A);
+			default: return G.Hex(0x6F7BD9);
+			}
+		}
+
+		/// <summary>
+		/// The start page: a card with the slate title band, the weathers as a grid of equal tiles (a dot in the colour of
+		/// the time of day, the name, the time of day under it), and the bar with what entering needs and the button.
+		/// </summary>
 		private void DrawMain(Rect rect)
 		{
 			G.Panel(rect);
-			bool compact = launcher.Compact || rect.height < 500f;
+			bool compact = launcher.Compact || rect.height < 380f;
 			float pad = compact ? 14f : 32f;
 
-			// Header.
-			float heroHeight = compact ? 64f : 128f;
+			// Header: the slate band.
+			float heroHeight = compact ? 64f : 92f;
 			Rect hero = new Rect(rect.x, rect.y, rect.width, heroHeight);
-			G.FadeRight(new Rect(hero.x + 1f, hero.y + 1f, hero.width - 2f, hero.height - 1f), G.Accent(0.1f), 17f);
-			G.Line(new Rect(hero.x + pad, hero.y + (compact ? 10f : 30f), hero.width - pad * 2f, compact ? 26f : 40f), "MySEKAI", compact ? 20 : 30, G.TextColor, true);
-			string sub = "自己的セカイ：庭院、室内和野外，全部家具已解锁";
-			G.Line(new Rect(hero.x + pad, hero.y + (compact ? 38f : 76f), hero.width - pad * 2f, 22f), sub, 13, G.TextDim);
-			G.Fill(new Rect(hero.x + 1f, hero.yMax - 1f, hero.width - 2f, 1f), G.Hairline);
+			G.HeaderBand(hero, 20f);
+			using (G.Slate())
+			{
+				G.Line(new Rect(hero.x + pad, hero.y + (compact ? 9f : 15f), hero.width - pad * 2f, compact ? 26f : 36f), "MySEKAI", compact ? 20 : 26, G.TextColor, true);
+				string sub = "自己的セカイ：庭院、室内和野外，全部家具已解锁";
+				G.Line(new Rect(hero.x + pad, hero.y + (compact ? 36f : 54f), hero.width - pad * 2f, 22f), sub, 13, G.TextDim);
+			}
 
 			// Enter at the bottom.
-			float barHeight = compact ? 68f : 112f;
+			float barHeight = compact ? 68f : 88f;
 			Rect bar = new Rect(rect.x + pad, rect.yMax - barHeight, rect.width - pad * 2f, barHeight);
-			G.Fill(new Rect(bar.x, bar.y, bar.width, 1f), G.Hairline);
-			Rect actions = compact ? new Rect(bar.x, bar.y + 10f, bar.width, 48f) : new Rect(bar.x, bar.y + 14f, bar.width, 84f);
+			G.RoundCorners(new Rect(rect.x, bar.y, rect.width, barHeight), new Vector4(0f, 0f, 20f, 20f), G.Hex(0xFAFAFE));
+			G.Fill(new Rect(rect.x, bar.y, rect.width, 1.5f), G.Hairline);
+			Rect actions = compact ? new Rect(bar.x, bar.y + 10f, bar.width, 48f) : new Rect(bar.x, bar.y + 10f, bar.width, 68f);
 			if (!launcher.DrawBusy(actions)) DrawEnter(actions, compact);
 
 			// Weather between the two.
 			bool was = GUI.enabled;
 			GUI.enabled = was && ready && !launcher.Busy;
-			float top = hero.yMax + 1f;
+			float top = hero.yMax;
 			Rect view = new Rect(rect.x + pad, top, rect.xMax - rect.x - pad - 8f, bar.y - top);
 			float width = Mathf.Min(G.BeginScroll(30, view, ref scroll, contentHeight), rect.width - pad * 2f);
-			var col = new G.Column(0f, compact ? 12f : 24f, width);
-			Rect head = col.Take(26f, 10f);
-			G.Text(head, "天气", 15, G.TextColor, true);
-			G.Line(new Rect(head.x + 48f, head.y + 1f, head.width - 48f, head.height), "进入时的天气和时段（游戏里每天由服务器决定）", 12, G.TextDim);
-			float x = 0f;
-			Rect row = col.Take(36f);
+			var col = new G.Column(0f, compact ? 12f : 22f, width);
+			Rect head = col.Take(26f, 12f);
+			float titleWidth = G.Title(head, "天气", 15);
+			G.Line(new Rect(head.x + titleWidth + 12f, head.y + 1f, head.width - titleWidth - 12f, head.height), "进入时的天气和时段（游戏里每天由服务器决定）", 12, G.TextDim);
+			// Equal tiles, as many to a row as fit at 140 wide or more.
+			const float gap = 8f, tileHeight = 56f;
+			int perRow = Mathf.Clamp(Mathf.FloorToInt((width + gap) / (140f + gap)), 2, 6);
+			float tileWidth = (width - gap * (perRow - 1)) / perRow;
+			int n = 0;
+			Rect row = default;
 			foreach ((int id, string name, string period) p in phenomenas)
 			{
-				string label = p.name;
-				float cw = G.ChipWidth(label, PeriodName(p.period));
-				if (x > 0f && x + cw > width)
+				if (n % perRow == 0)
 				{
-					col.Space(8f);
-					row = col.Take(36f);
-					x = 0f;
+					if (n > 0) col.Space(gap);
+					row = col.Take(tileHeight);
 				}
-				if (G.Chip(new Rect(row.x + x, row.y, cw, 36f), label, PeriodName(p.period), p.id == phenomenaId))
-				{
-					phenomenaId = p.id;
-				}
-				x += cw + 8f;
+				Rect tile = new Rect(row.x + n % perRow * (tileWidth + gap), row.y, tileWidth, tileHeight);
+				n++;
+				bool on = p.id == phenomenaId;
+				if (G.ListRow(tile, on, 0x5A00 + p.id)) phenomenaId = p.id;
+				if (on && GUI.enabled) G.NavPrefer();
+				if (Event.current.type != EventType.Repaint) continue;
+				if (!on) G.RoundOutline(tile, 14f, 2f, G.Colors.Edge);
+				G.Dot(tile.x + 20f, tile.center.y, 6f, PeriodColor(p.period));
+				float tx = tile.x + 36f, tw = tile.xMax - tx - 8f;
+				// One face for all the names (SEKAI among them would else be the only Latin one).
+				G.Line(new Rect(tx, tile.y + 6f, tw, 24f), WeatherName(p.id, p.name), 14, G.TextColor, on, TextAnchor.MiddleLeft, ReSekaiFont.Han);
+				G.Line(new Rect(tx, tile.y + 29f, tw, 20f), PeriodName(p.period), 12, on ? G.AccentInk : G.TextFaint);
 			}
-			contentHeight = col.Y + 16f;
+			contentHeight = col.Y + 18f;
 			G.EndScroll();
 			GUI.enabled = was;
+			if (Event.current.type == EventType.Repaint) mainHeight = heroHeight + contentHeight + barHeight;
 		}
 
 		private void DrawEnter(Rect r, bool compact)
@@ -321,7 +379,9 @@ namespace Sekai.MSPlayer
 			GUI.enabled = was && ready;
 			float width = G.ButtonWidth("进入 MySEKAI", ReSekaiIcon.Play, 15, h, null, ReSekaiIcon.None, null, true, compact ? 18f : 28f);
 			Rect enter = new Rect(r.xMax - width, r.center.y - h / 2f, width, h);
-			if (G.Button(enter, "进入 MySEKAI", ReSekaiIcon.Play, G.Look.Accent, false, null, null, 15))
+			bool go = G.Button(enter, "进入 MySEKAI", ReSekaiIcon.Play, G.Look.Accent, false, null, null, 15);
+			if (GUI.enabled) G.NavPrefer();   // a gamepad's ring first shows on 进入 MySEKAI (disabled controls are not registered)
+			if (go)
 			{
 				string error = Enter();
 				if (error != null) launcher.Status = error;
@@ -330,7 +390,8 @@ namespace Sekai.MSPlayer
 			if (Event.current.type != EventType.Repaint) return;
 			float tw = enter.x - r.x - 16f;
 			if (tw < 120f) return;
-			string note = missingCount > 0 ? $"第一次进入先下载 {missingCount} 个文件（约 {missingMb:F0} MB），之后不用再下" : (missingCount == 0 ? "资源已下载" : string.Empty);
+			string size = missingMb < 1.0 ? "不足 1 MB" : $"约 {missingMb:F0} MB";
+			string note = missingCount > 0 ? $"进入前需下载 {missingCount} 个文件（{size}），仅需下载一次" : (missingCount == 0 ? "资源已下载" : string.Empty);
 			G.Line(new Rect(r.x, r.y, tw, r.height), note, 13, G.TextDim);
 		}
 	}

@@ -10,7 +10,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 python3 "$here/gen_native.py" "$here/imports.tsv" "$tmp/entries.c" "$here/rs_audio.c"
 clang -arch arm64 -mmacosx-version-min=11.0 -O2 -Wall -Wno-unused-parameter -fvisibility=hidden -bundle -o "$tmp/cri_ware_unity.bundle" \
-	"$tmp/entries.c" "$here/rs_audio.c" "$here/rs_voice.c" "$here/rs_acb.c" "$here/rs_utf.c" "$here/third_party/vgmstream/clhca.c" \
+	"$tmp/entries.c" "$here/rs_audio.c" "$here/rs_spatial.c" "$here/rs_voice.c" "$here/rs_acb.c" "$here/rs_utf.c" "$here/third_party/vgmstream/clhca.c" \
 	-framework AudioToolbox -framework CoreAudio
 mkdir -p "$(dirname "$out")"
 cp "$tmp/cri_ware_unity.bundle" "$out"

@@ -13,10 +13,15 @@ noise. So on macOS the players load this library instead. It exports every name 
 - **ACB/AWB** cue sheets read directly (`rs_utf.c`, `rs_acb.c`; table layout as documented by vgmstream).
 - **HCA** decoded with vgmstream's clHCA (`third_party/vgmstream`, ISC licence, see `COPYING`; commit in `COMMIT`).
 - **Mixer** (`rs_audio.c`): players, playbacks, start offset, pause/resume, Prepare, stop, fader cross-fades, loops
-  (`LimitLoopCount`), volume, output analyzers (PCM capture for the recorder, RMS for lip sync, spectrum for the UI),
+  (`LimitLoopCount`), volume, output analyzers (PCM capture for the recorder, RMS for lip sync, spectrum for the UI: even bands, see rs_audio.c),
   `MasterOut` bus volume, the whole-mix pause, and the time stretch voice pool (0.5×/0.75×/2× with the pitch kept).
 - **Output**: CoreAudio at 48 kHz; with `RESEKAI_CRI_SILENT=1` no audio device at all, the mixer runs on a timer instead
   (tests, recording without sound).
+- **Headphone spatial audio** (`rs_spatial.c`, players only, off unless switched on): after the mix, the left and right
+  channels become two virtual speakers rendered by Apple's AUSpatialMixer (two mono point sources, headphone output type,
+  no distance attenuation, -5 dB (about 4 dB quieter than the plain mix), peaks above -1 dBFS rounded off, 20 ms cross-fade on switching, optional AirPods head
+  tracking). Exported as `resekai_spatial_enable` / `_place` / `_info` for `ReSekaiSpatialAudio` (not CRI names). Analyzers
+  and captures come before it, so recordings stay plain stereo; never switched on, the output is untouched.
 - Every other imported name is a stub that returns 0 and logs its name once.
 
 No CRI code is used and nothing from CRI's SDK is needed to build or run it. The CueInfo default values were taken from
@@ -37,6 +42,7 @@ When the game's CRI scripts change, compare the built assemblies' imports with `
 | `RESEKAI_CRI_SILENT=1` | no audio device; the mixer runs in real time on a timer |
 | `RESEKAI_CRI_DEVICE_MUTE=1` | the audio device drives the mixer but receives silence (device path tested without sound) |
 | `RESEKAI_CRI_SHIM_LOG=<file>` | log file (default stderr): cue sheets, starts and stops, stubs reached, output latency, slow device callbacks |
+| `RESEKAI_CRI_SPATIAL_DUMP=<file>` | what the device would get after spatial audio (float32 L R); with the two above, tests it without sound |
 | `RESEKAI_CRI_TRACE=<file>` | every entry point counts its calls (order of first call, count, native or stub) |
 | `RESEKAI_CRI_DUMP=<file>` | writes the mix as float32 stereo at 48 kHz (for checking against a reference decode) |
 
@@ -56,6 +62,17 @@ When the game's CRI scripts change, compare the built assemblies' imports with `
 - Not done: ACF buses other than `MasterOut`, categories, AISAC, 3D positioning, cue/track volumes from the ACB, HCA-MX,
   ADX and other encodings, ciphered HCA. The handles for 3D objects exist but do nothing.
 
+## Live2D core (rs_live2d.c)
+
+SekaiST shows Live2D models through the Cubism Core API (`DllImport("Live2DCubismCore")`). The project has that library
+for Windows and Android as binaries of Purism Core, an open implementation (MIT). For macOS `ReSekaiMacBuild` compiles
+the same project's single-file source (`third_party/purismcore/PurismCoreBundle.h`, version and checksum in `VERSION`)
+into `<app>/Contents/PlugIns/Live2DCubismCore.bundle` with `build_live2d.sh`, for any app that has the library for
+another platform. The API level is 5.1, the one the project's Cubism C# binds; `rs_live2d.c` sets it.
+
+After Purism Core or the project's Cubism C# updates: every `csm…` name the C# imports must be exported
+(`nm -gU Live2DCubismCore.bundle`), and `csmGetVersion` must answer the level the C# was written for.
+
 ## Shaders (`glsl2hlsl.py`)
 
 The project's game shaders exist only as GLSL (HLSLcc's GLES3 output, the files that start with 「从 GLES3 程序重建」);
@@ -70,6 +87,9 @@ build ends. Nothing is taken from another build of the game.
 - No rule names a shader. A construct the converter does not know stops the build with the file and the line, so a
   shader that changed upstream is either converted correctly or reported, never silently wrong.
   `python3 glsl2hlsl.py --check <files>` does the same without writing anything.
+- A file whose programs need the `GL_OES_EGL_image_external` extension (Android's external images, which exist in
+  OpenGL ES only: CRI's Android movie shaders in SekaiST) is left as it is and listed in the build log. It has no
+  program on Metal, as on any device without the extension.
 
 What the conversion has to know beyond syntax (GL and Metal disagree on these, and HLSLcc resolved them for GL):
 
@@ -89,9 +109,27 @@ Limits:
 - Everything is computed in `float`; the game's iOS build uses `half` for `mediump`. Screenshots of the same frame differ
   from the iOS shaders' by about one level of 255 on average, with no visible structure; precision is the likely
   cause, it was not separated from the sampler difference above.
+- Movies (CRI Mana) are not played: the sound library has no movie decoder, and `CriCore` turns Mana off on macOS.
+- An app without CRI's libraries for the other platforms (SekaiCP) gets no sound library.
 - Seven shaders in the project have an empty `SubShader` and print 「Parse error … unexpected '}'」 in every build
   log; they are not GLSL and are not touched.
 
 After the game or the upstream project updates: run `--check` on the shaders, `check_imports.py` on the built
 assemblies, build, and play a new MV. Shaders that arrive in the game's own asset bundles are the iOS ones and need
 no conversion.
+
+## xLua (SekaiMS)
+
+`build_xlua.sh <output xlua.bundle>` builds Lua 5.3.5 + xLua's C side + LuaSocket from `third_party/xlua` (unchanged files
+of xLua's `build/` folder; see `VERSION` there) the way xLua's CMakeLists does for macOS: `-DLUA_USE_MACOSX` for all,
+`-DLUA_COMPAT_APIINTCASTS -DLUA_LIB` for the socket files. `ReSekaiMacBuild` runs it after a macOS build of an app that
+has `xlua.*` under `Assets/Plugins` and puts the result in `Contents/PlugIns`. The C# side expects library version 105
+(`xlua_get_lib_version`); all 114 of its imports are exported.
+
+## Mac manners (`ReSekaiMac.cs`, not in this folder)
+
+No native code: AppKit is reached through the Objective-C runtime from C#. First window sized for the display, a floor
+for the interface scale (0.8 x the display's scale), the menus 显示 and 前往 with their shortcuts.
+`RESEKAI_MAC_SCALE=2` takes the display for a Retina one (for checking sizes on another display).
+An app kept on a removable volume and started from the Finder or a launcher is asked once by macOS whether it may read
+that volume; until the answer it does not start (nothing of ours can change that; keep the apps on the internal disk).

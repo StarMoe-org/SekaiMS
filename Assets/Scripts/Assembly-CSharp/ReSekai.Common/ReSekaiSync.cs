@@ -269,7 +269,7 @@ namespace ReSekai
 				else
 				{
 					Debug.LogException(ex);
-					onStatus?.Invoke("同步失败：" + ex.Message);
+					onStatus?.Invoke("同步失败：" + ReSekaiErrors.Describe(ex));
 				}
 				return false;
 			}
@@ -1253,7 +1253,9 @@ namespace ReSekai
 				}
 				failures++;
 				int code = info.HttpResult != null ? info.HttpResult.StatusCode : 0;
-				error = code > 0 ? $"HTTP {code}" : info.ResultCode.ToString();
+				// What the user reads (the progress line, the final message); the raw result goes to the log.
+				error = ReSekaiErrors.Describe(code, info.ResultCode.ToString());
+				Debug.LogWarning($"[ReSekaiSync] download error {(code > 0 ? "HTTP " + code : info.ResultCode.ToString())} ({failures} in a row)");
 				if (skipRefused && code == 403 && !ReSekaiSource.Mirror)
 				{
 					string name = BundleOfUrl(needed, info.BundleUrl);

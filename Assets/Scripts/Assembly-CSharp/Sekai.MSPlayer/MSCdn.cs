@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using Newtonsoft.Json.Linq;
 using ReSekai;
 using Debug = UnityEngine.Debug;
 
@@ -90,8 +93,96 @@ namespace Sekai.MSPlayer
 
 		public static List<string> GetMissingBundles(List<string> bundleNames) => ReSekaiSync.GetMissingBundles(bundleNames);
 
-		/// <summary>The whole MySEKAI set: a file the servers no longer give out is left out (<see cref="ReSekaiSync.Refused"/>).</summary>
-		public static UniTask DownloadBundlesAsync(List<string> needed, Action<string, float> onProgress, CancellationToken ct) => ReSekaiSync.DownloadBundlesAsync(needed, onProgress, ct, skipRefused: true);
+		/// <summary>
+		/// The whole MySEKAI set: a file the servers no longer give out is left out (<see cref="ReSekaiSync.Refused"/>), and
+		/// remembered for this manifest (<see cref="SaveRefused"/>).
+		/// </summary>
+		public static async UniTask DownloadBundlesAsync(List<string> needed, Action<string, float> onProgress, CancellationToken ct)
+		{
+			int before = ReSekaiSync.Refused.Count;
+			try
+			{
+				await ReSekaiSync.DownloadBundlesAsync(needed, onProgress, ct, skipRefused: true);
+			}
+			finally
+			{
+				if (ReSekaiSync.Refused.Count != before) SaveRefused();
+			}
+		}
+
+		// ------------------------------------------------------------------ refused files across runs
+
+		/// <summary>
+		/// The files the servers refused (<see cref="ReSekaiSync.Refused"/>, kept for one run by the shared sync), kept across
+		/// runs for the manifest they were refused in: without it each launch asked for them again on the first entry (three
+		/// tries and two new cookies, about 3 s) and the start page counted them as still to download. A new manifest, or a
+		/// sync the user asks for (<see cref="ForgetRefused"/>), tries them again.
+		/// </summary>
+		private static string RefusedPath => Path.Combine(ReSekaiPaths.User, "ms-refused.json");
+
+		/// <summary>The manifest the last sync set up (asset version and hash); null before a sync, or offline.</summary>
+		private static string ManifestKey => Last != null && !string.IsNullOrEmpty(Last.assetVersion) ? Last.assetVersion + "/" + Last.assetHash : null;
+
+		/// <summary>After a sync: the files refused for this manifest are left out of the count and the downloads.</summary>
+		public static void LoadRefused()
+		{
+			// Offline (the manifest from disk, no key): the file is the last online sync's, whose manifest that is.
+			string key = ManifestKey;
+			try
+			{
+				if (!File.Exists(RefusedPath)) return;
+				JObject saved = JObject.Parse(File.ReadAllText(RefusedPath));
+				if (key != null && (string)saved["manifest"] != key)
+				{
+					File.Delete(RefusedPath);
+					return;
+				}
+				if (!(saved["refused"] is JArray names)) return;
+				foreach (JToken name in names)
+				{
+					string n = (string)name;
+					if (!string.IsNullOrEmpty(n)) ReSekaiSync.Refused.Add(n);
+				}
+				if (ReSekaiSync.Refused.Count > 0) Debug.Log($"[MSCdn] left out as refused for {key}: {string.Join(", ", ReSekaiSync.Refused)}");
+			}
+			catch (Exception e)
+			{
+				Debug.LogWarning("[MSCdn] refused files not read: " + e.Message);
+			}
+		}
+
+		private static void SaveRefused()
+		{
+			string key = ManifestKey;
+			if (key == null || ReSekaiSync.Refused.Count == 0) return;
+			try
+			{
+				Directory.CreateDirectory(Path.GetDirectoryName(RefusedPath));
+				File.WriteAllText(RefusedPath, new JObject
+				{
+					["manifest"] = key,
+					["refused"] = new JArray(ReSekaiSync.Refused.OrderBy(n => n, StringComparer.Ordinal).ToArray())
+				}.ToString());
+			}
+			catch (Exception e)
+			{
+				Debug.LogWarning("[MSCdn] refused files not saved: " + e.Message);
+			}
+		}
+
+		/// <summary>A sync the user asked for: refused files are asked for again on the next entry.</summary>
+		public static void ForgetRefused()
+		{
+			ReSekaiSync.Refused.Clear();
+			try
+			{
+				if (File.Exists(RefusedPath)) File.Delete(RefusedPath);
+			}
+			catch (Exception e)
+			{
+				Debug.LogWarning("[MSCdn] refused files not cleared: " + e.Message);
+			}
+		}
 
 		public static List<string> GetStoragePaths(List<string> bundleNames) => ReSekaiSync.GetStoragePaths(bundleNames);
 

@@ -45,6 +45,13 @@ namespace Sekai
 		[global::System.Diagnostics.ConditionalAttribute("UNITY_ANDROID")]
 		private void ExecuteBackKey()
 		{
+			// SekaiMS: one step back per press. Esc / Android's back (Check) and the pad's 返回 / the mouse's back button
+			// (ExecuteBack) all come here; SekaiMS's own layers (a key capture, its panel, VR, the free camera) take the press
+			// first, and the game's back below runs only when none of them used it.
+			if (global::Sekai.MSPlayer.MSPanel.TakeBack())
+			{
+				return;
+			}
 			global::System.Collections.Generic.List<global::UnityEngine.EventSystems.RaycastResult> list = new global::System.Collections.Generic.List<global::UnityEngine.EventSystems.RaycastResult>();
 			if (BackButton != null)
 			{
@@ -74,6 +81,16 @@ namespace Sekai
 				global::UnityEngine.EventSystems.EventSystem.current.RaycastAll(pointer, list);
 			}
 			global::CP.SystemUtility.SafeCallback(onBackKey, list);
+		}
+
+		// SekaiMS: the pad's 返回 and the mouse's back button take Esc's path, through the same 0.2 s guard, so one press
+		// never goes back twice. Not conditional like Check: callers outside this file (no UNITY_ANDROID define) get it.
+		public void ExecuteBack()
+		{
+			if (!global::CP.SingletonMonoBehaviour<global::Sekai.InputManager>.Instance.CheckAndResetIntervalTime(InputManager.IntervalUseType.Use))
+			{
+				ExecuteBackKey();
+			}
 		}
 
 		public BackKeyChecker()

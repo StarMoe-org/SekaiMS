@@ -189,7 +189,7 @@ namespace CriWare
 		public static void SetConfigAdditionalParameters_ANDROID(bool enable_sonicsync, int num_low_delay_memory_voices, int num_low_delay_streaming_voices, int sound_buffering_time, int sound_start_buffering_time, bool use_fast_mixer, bool use_aaudio, int stream_type)
 		{
 			CRIWAREB8664B63(enable_sonicsync, num_low_delay_memory_voices, num_low_delay_streaming_voices, sound_buffering_time, sound_start_buffering_time, use_fast_mixer, enable_sonicsync ? stream_type : 0);
-			if (use_fast_mixer)
+			if (use_fast_mixer && global::UnityEngine.Application.platform == global::UnityEngine.RuntimePlatform.Android)
 			{
 				using (global::UnityEngine.AndroidJavaClass androidJavaClass = new global::UnityEngine.AndroidJavaClass("com.unity3d.player.UnityPlayer"))
 				{

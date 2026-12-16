@@ -10,6 +10,8 @@
 // RESEKAI_CRI_SILENT=1: no audio device at all; a timer thread runs the mixer in real time (tests, recordings).
 // RESEKAI_CRI_DEVICE_MUTE=1: the audio device runs the mixer but gets silence (tests of the device path without sound).
 // RESEKAI_CRI_SHIM_LOG=<file>: log file (default stderr).
+// RESEKAI_CRI_SPATIAL_DUMP=<file>: what the device would get after headphone spatial audio (rs_spatial.c), float32 L R; with
+// RESEKAI_CRI_SILENT or RESEKAI_CRI_DEVICE_MUTE this checks it without sound.
 #include <AudioToolbox/AudioToolbox.h>
 #include <CoreAudio/CoreAudio.h>
 #include <math.h>
@@ -21,6 +23,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "rs_acb.h"
+#include "rs_spatial.h"
 #include "rs_voice.h"
 
 #define RS_API
@@ -111,6 +114,8 @@ static uint32_t g_next_id = 1; static uint64_t g_serial;
 static int g_rate = 48000, g_fs_init, g_atom_init, g_silent, g_outpause;
 static float g_master = 1.0f;
 static int64_t g_mixframes; static FILE *g_dump;   /* frames the mixer has produced; RESEKAI_CRI_DUMP=<file> writes them (float32 L R) */
+static FILE *g_spdump;                             /* RESEKAI_CRI_SPATIAL_DUMP=<file>: the output after spatial audio */
+int rs_audio_rate(void) { return g_rate; }
 static uint32_t g_rng = 1;
 
 #define FIND(arr, x) ({ int _f = -1; for (int _i = 0; _i < MAXOBJ; _i++) if ((void *)arr[_i] == (void *)(x) && (x)) { _f = _i; break; } _f; })
@@ -211,12 +216,17 @@ static pthread_t g_thread; static volatile int g_thread_stop, g_thread_on;
 static AudioUnit g_au; static int g_device_mute;
 static volatile double g_latency_ms;   /* mixed but not yet heard: one device buffer + safety offset + device and stream latency (logged only) */
 static uint64_t now_ns(void) { return clock_gettime_nsec_np(CLOCK_UPTIME_RAW); }
+/* After the mix, outside the lock: headphone spatial audio (a no-op unless switched on). Analyzers and captures came before. */
+static void output_stage(float *l, float *r, int n) {
+	rs_spatial_process(l, r, n, g_rate);
+	if (g_spdump) for (int j = 0; j < n; j++) { float v[2] = { l[j], r[j] }; fwrite(v, 4, 2, g_spdump); }
+}
 static void *null_output(void *x) {
 	(void)x; float l[256], r[256]; uint64_t t0 = now_ns(); int64_t made = 0;
 	while (!g_thread_stop) {
 		int64_t due = (int64_t)((double)(now_ns() - t0) * g_rate / 1e9);
 		if (due - made > g_rate) made = due - g_rate / 10;   /* after a long stall do not run minutes of sound at once */
-		while (due - made >= 256) { render(l, r, 256); made += 256; }
+		while (due - made >= 256) { render(l, r, 256); output_stage(l, r, 256); made += 256; }
 		usleep(2000);
 	}
 	return NULL;
@@ -234,6 +244,7 @@ static OSStatus ca_render(void *ref, AudioUnitRenderActionFlags *flags, const Au
 	uint64_t t0 = now_ns();
 	float *l = io->mBuffers[0].mData, *r = io->mBuffers[1].mData;
 	for (UInt32 off = 0; off < n;) { int k = (int)(n - off < CHUNK ? n - off : CHUNK); render(l + off, r + off, k); off += (UInt32)k; }
+	output_stage(l, r, (int)n);
 	if (g_device_mute) { memset(l, 0, sizeof(float) * n); memset(r, 0, sizeof(float) * n); }
 	/* A callback that takes more than half its buffer's duration risks a gap in the sound: count them, log new maxima. */
 	uint64_t dt = now_ns() - t0, budget = (uint64_t)n * 1000000000ull / (uint64_t)g_rate;
@@ -288,6 +299,7 @@ static void start_output(void) {
 	const char *m = getenv("RESEKAI_CRI_DEVICE_MUTE"); g_device_mute = m && *m && strcmp(m, "0") != 0;
 	if (g_device_mute) rs_log("RESEKAI_CRI_DEVICE_MUTE: the audio device gets silence (mix, capture and clock run as usual)");
 	const char *dump = getenv("RESEKAI_CRI_DUMP"); if (dump && *dump && !g_dump) { g_dump = fopen(dump, "wb"); rs_log("writing the mix to %s", dump); }
+	const char *spdump = getenv("RESEKAI_CRI_SPATIAL_DUMP"); if (spdump && *spdump && !g_spdump) { g_spdump = fopen(spdump, "wb"); rs_log("writing the output after spatial audio to %s", spdump); }
 	if (!g_silent && start_coreaudio()) return;
 	g_thread_stop = 0;
 	if (pthread_create(&g_thread, NULL, null_output, NULL) == 0) g_thread_on = 1;
@@ -738,8 +750,14 @@ static void fft(float *re, float *im, int n) {
 		}
 	}
 }
-/* Band levels of the last FFTN frames (mono): bands spread logarithmically from 20 Hz to 20 kHz, each the amplitude of its
-   loudest bin, so a full-scale sine shows about 1.0 in its band. */
+/* Band levels of the last FFTN frames (mono). The bands divide 0 Hz .. half the sampling rate evenly, as the game expects:
+   its music-list bars read bands 2, 5, 8, 10 and 14 of 128 (about 0.4 - 2.6 kHz at 48 kHz); bands spread
+   logarithmically from 20 Hz put all of those below 50 Hz and the bars stayed empty. A band's level is the amplitude of
+   its loudest bin times the number of bands - the size of an unscaled transform of 2 x bands points - because the game
+   draws 20*log10(level) over a 34-36 dB span and hides levels under 0.02: a full-scale sine reads `bands`, ordinary
+   music 1 - 50. Levels under 1 are given as 0: the game takes the absolute value of the decibels, so a level sinking
+   below 1 would make its bar grow again. The scale of the original library is not known; this one is chosen so that
+   the game's bars rise with loudness. */
 RS_API float *rs_criAtomExOutputAnalyzer_GetSpectrumLevels(void *h) {
 	static float re[FFTN], im[FFTN];
 	LOCK();
@@ -750,12 +768,13 @@ RS_API float *rs_criAtomExOutputAnalyzer_GetSpectrumLevels(void *h) {
 			re[i] = 0.5f * (a->hl[k] + a->hr[k]) * w; im[i] = 0;
 		}
 		fft(re, im, FFTN);
-		double lo = log(20.0), hi = log(20000.0);
 		for (int b = 0; b < a->bands; b++) {
-			int b0 = (int)(exp(lo + (hi - lo) * b / a->bands) * FFTN / g_rate), b1 = (int)(exp(lo + (hi - lo) * (b + 1) / a->bands) * FFTN / g_rate);
+			int b0 = (int)((long long)b * (FFTN / 2) / a->bands), b1 = (int)((long long)(b + 1) * (FFTN / 2) / a->bands);
+			if (b0 < 1) b0 = 1;   /* not the DC bin */
 			if (b1 <= b0) b1 = b0 + 1; if (b1 > FFTN / 2) b1 = FFTN / 2;
 			float m = 0; for (int k = b0; k < b1; k++) { float v = sqrtf(re[k] * re[k] + im[k] * im[k]) * 4.0f / FFTN; if (v > m) m = v; }
-			a->spec[b] = m;
+			m *= (float)a->bands;
+			a->spec[b] = m < 1.0f ? 0.0f : m;
 		}
 	}
 	unlock_raw();

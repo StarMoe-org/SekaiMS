@@ -113,7 +113,7 @@ namespace ReSekai
 					["screen_render_scale"] = MysekaiRenderSettings.ScreenRenderScale, ["shadows"] = !MysekaiRenderSettings.IsDisableCastShadow,
 					["post"] = !MysekaiRenderSettings.PostProcess.IsDisable, ["fxaa"] = MysekaiRenderSettings.IsFXAAEnable,
 					["image_quality"] = MysekaiQualitySettings.ImageQuality.ToString(), ["fps_quality"] = MysekaiQualitySettings.FpsQuality.ToString(),
-					["screen"] = new JArray(Screen.width, Screen.height), ["refresh_hz"] = Math.Round(Screen.currentResolution.refreshRateRatio.value, 1), ["dpi"] = Screen.dpi
+					["screen"] = new JArray(Screen.width, Screen.height), ["refresh_hz"] = Math.Round(ReSekai.ReSekaiMac.RefreshRate(), 1), ["dpi"] = Screen.dpi
 				},
 				["npcs"] = CP.SingletonMonoBehaviour<AvatarDataStore>.ExistsInstance ? CP.SingletonMonoBehaviour<AvatarDataStore>.Instance.NPCList.Count : 0,
 				["disabled"] = disabled.Count, ["behaviours"] = behaviours, ["cameras"] = cameras, ["screen_name"] = ScreenName(),
@@ -143,6 +143,23 @@ namespace ReSekai
 		/// <summary>The panel's settings as the panel would set them, and what is in effect afterwards.</summary>
 		private IEnumerator Panel(Call c)
 		{
+			// Checked before anything changes, so a refused call changes nothing.
+			if (c.Args["fps"] != null || c.Args["vsync"] != null)
+			{
+				throw new ArgumentException("fps 与 vsync 已由 frame_rate 取代：0 跟随游戏，-1 不限，或 frame_rate_choices 里的帧率（不给参数调用 panel 可看到）");
+			}
+			MSQuality.Load();
+			List<int> rates = MSQuality.FrameRateChoices();
+			int? frameRate = c.Args["frame_rate"] != null ? (int)c.Args["frame_rate"] : (int?)null;
+			if (frameRate.HasValue && !rates.Contains(frameRate.Value))
+			{
+				throw new ArgumentException($"这台显示器上 frame_rate 只能是 {string.Join("、", rates)}（0 跟随游戏，-1 不限）");
+			}
+			float? fov = c.Args["freecam_fov"] != null ? (float)c.Args["freecam_fov"] : (float?)null;
+			if (fov.HasValue && fov.Value > 0f && (fov.Value < MSFreeCam.MinFov || fov.Value > MSFreeCam.MaxFov))
+			{
+				throw new ArgumentException($"freecam_fov 只能是 {MSFreeCam.MinFov:0}–{MSFreeCam.MaxFov:0}，或 0（恢复为游戏的视野）");
+			}
 			if (c.Args["open"] != null) MSPanel.Open = (bool)c.Args["open"];
 			if (c.Args["scroll"] != null) MSPanel.Scroll = (float)c.Args["scroll"];
 			bool changed = false;
@@ -158,28 +175,41 @@ namespace ReSekai
 				field = (bool)c.Args[key];
 				changed = true;
 			}
-			MSQuality.Load();
 			Int("scale", ref MSQuality.ScaleIndex);
 			Int("fxaa", ref MSQuality.FxaaIndex);
-			Int("fps", ref MSQuality.FpsIndex);
 			Int("shot", ref MSQuality.ShotIndex);
-			Bool("vsync", ref MSQuality.VSync);
 			Bool("shadows", ref MSQuality.Shadows);
 			Bool("cloud_shadows", ref MSQuality.CloudShadows);
 			Bool("post", ref MSQuality.Post);
 			Bool("photo_png", ref MSQuality.PhotoPng);
+			if (frameRate.HasValue)
+			{
+				MSQuality.FrameRate = frameRate.Value;
+				changed = true;
+			}
 			MSQuality.ScaleIndex = Mathf.Clamp(MSQuality.ScaleIndex, 0, MSQuality.ScaleLabels.Length - 1);
 			MSQuality.FxaaIndex = Mathf.Clamp(MSQuality.FxaaIndex, 0, MSQuality.FxaaLabels.Length - 1);
-			MSQuality.FpsIndex = Mathf.Clamp(MSQuality.FpsIndex, 0, MSQuality.FpsLabels.Length - 1);
 			MSQuality.ShotIndex = Mathf.Clamp(MSQuality.ShotIndex, 0, MSQuality.ShotLabels.Length - 1);
 			if (changed) MSQuality.Reapply();
 			if (c.Args["freecam"] != null && (bool)c.Args["freecam"] != MSFreeCam.Active) MSFreeCam.Toggle();
+			if (fov.HasValue)
+			{
+				// As the panel's 视野 slider (a value) or its reset (0): remembered across runs.
+				MSFreeCam.ChooseFov(Mathf.Max(0f, fov.Value));
+				PlayerPrefs.Save();
+			}
 			if (c.Args["shot_now"] != null && (bool)c.Args["shot_now"]) MSShot.CaptureView();
 			yield return null;
+			// The field camera is created a little after its manager while MySEKAI loads: no view yet then, not an exception.
+			FieldCameraManager cameras = CP.SingletonMonoBehaviour<FieldCameraManager>.ExistsInstance ? CP.SingletonMonoBehaviour<FieldCameraManager>.Instance : null;
+			Camera view = cameras != null && cameras.FieldCamera != null ? cameras.FieldCamera.ViewCamera : null;
 			c.Json(new JObject
 			{
 				["open"] = MSPanel.Open, ["scale"] = MSQuality.ScaleLabels[MSQuality.ScaleIndex], ["fxaa"] = MSQuality.FxaaLabels[MSQuality.FxaaIndex],
-				["fps"] = MSQuality.FpsLabels[MSQuality.FpsIndex], ["shot"] = MSQuality.ShotLabels[MSQuality.ShotIndex], ["vsync"] = MSQuality.VSync,
+				["frame_rate"] = MSQuality.FrameRate, ["frame_rate_effective"] = MSQuality.EffectiveRate,
+				["frame_rate_choices"] = new JArray(rates.Cast<object>().ToArray()), ["live_rate"] = Math.Round(MSQuality.LiveRate, 1),
+				["measured_fps"] = Math.Round(MSPanel.MeasuredRate, 1),
+				["shot"] = MSQuality.ShotLabels[MSQuality.ShotIndex], ["shot_scale_now"] = MSQuality.ShotScale(Screen.width, Screen.height),
 				["shadows"] = MSQuality.Shadows, ["cloud_shadows"] = MSQuality.CloudShadows, ["post"] = MSQuality.Post, ["photo_png"] = MSQuality.PhotoPng,
 				["in_effect"] = new JObject
 				{
@@ -189,6 +219,7 @@ namespace ReSekai
 					["image_quality"] = MysekaiQualitySettings.ImageQuality.ToString(), ["fps_quality"] = MysekaiQualitySettings.FpsQuality.ToString()
 				},
 				["freecam"] = MSFreeCam.Active, ["freecam_can_enter"] = MSFreeCam.CanEnter,
+				["freecam_fov"] = MSFreeCam.RememberedFov, ["view_fov"] = view != null ? Math.Round(view.fieldOfView, 2) : (JToken)null,
 				["shot_folder"] = MSShot.Folder
 			});
 		}
