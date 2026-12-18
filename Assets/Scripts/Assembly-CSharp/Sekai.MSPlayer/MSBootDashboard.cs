@@ -325,7 +325,7 @@ namespace Sekai.MSPlayer
 			// Enter at the bottom.
 			float barHeight = compact ? 68f : 88f;
 			Rect bar = new Rect(rect.x + pad, rect.yMax - barHeight, rect.width - pad * 2f, barHeight);
-			G.RoundCorners(new Rect(rect.x, bar.y, rect.width, barHeight), new Vector4(0f, 0f, 20f, 20f), G.Hex(0xFAFAFE));
+			G.RoundCorners(new Rect(rect.x, bar.y, rect.width, barHeight), new Vector4(0f, 0f, 20f, 20f), G.FootColor);
 			G.Fill(new Rect(rect.x, bar.y, rect.width, 1.5f), G.Hairline);
 			Rect actions = compact ? new Rect(bar.x, bar.y + 10f, bar.width, 48f) : new Rect(bar.x, bar.y + 10f, bar.width, 68f);
 			if (!launcher.DrawBusy(actions)) DrawEnter(actions, compact);

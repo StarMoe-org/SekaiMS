@@ -562,7 +562,7 @@ namespace Sekai.MSPlayer
 			Remember(panelGui);
 			// A white panel over the scene (solid, with the low hard shadow), its title on a slate band.
 			G.Drop(panelGui, 20f, 4f, new Color(0f, 0f, 0f, 0.2f));
-			G.Round(panelGui, 20f, Color.white);
+			G.Round(panelGui, 20f, G.Page.Panel);
 			G.HeaderBand(new Rect(panelGui.x, panelGui.y, panelGui.width, 52f), 20f);
 			using (G.Slate())
 			{
