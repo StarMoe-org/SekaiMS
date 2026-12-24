@@ -498,7 +498,7 @@ namespace Sekai.MSPlayer
 			if (Time.unscaledTime > captureUntil)
 			{
 				captureRole = -1;
-				Toast("没有按键，已取消", 1.5f);
+				Toast("未按下按键，已取消", 1.5f);
 				return;
 			}
 			if (!ReSekaiGamepad.TryCapture(out PadControl control)) return;
@@ -839,7 +839,7 @@ namespace Sekai.MSPlayer
 		{
 			MSVR vr = MSVR.Instance;
 			if (vr == null) return;
-			Section("VR", "SteamVR 头显，或窗口里的左右眼预览 · Esc 关");
+			Section("VR", "SteamVR 头显，或窗口中的左右眼预览 · Esc 关闭");
 			Label("观看方式");
 			int pick = G.LSegmented(ReSekai.ReSekaiVRBase.ModeLabels, (int)vr.Mode, G.SegmentedHeight);
 			if (pick >= 0 && pick != (int)vr.Mode) vr.SetMode((ReSekai.ReSekaiVRMode)pick);
@@ -858,7 +858,7 @@ namespace Sekai.MSPlayer
 			Label("大小");
 			pick = G.LSegmented(MSVR.SizeLabels, vr.SizeIndex, G.SegmentedHeight);
 			if (pick >= 0) vr.SizeIndex = pick;
-			Note("角色身高：角色的眼睛在你自己的眼睛高度");
+			Note("角色身高：角色的眼睛与你的视线同高");
 			if (vr.IsRendering)
 			{
 				Group();
@@ -876,7 +876,7 @@ namespace Sekai.MSPlayer
 			if (chosenScale > 1f)
 			{
 				float fitted = MSQuality.FitScale(chosenScale, Screen.width, Screen.height);
-				if (fitted < chosenScale) Note($"{Screen.width}×{Screen.height}\u00A0下显卡内存只够按 {fitted * 100f:0}% 渲染", G.WarnColor);
+				if (fitted < chosenScale) Note($"{Screen.width}×{Screen.height}\u00A0下显卡内存仅够以 {fitted * 100f:0}% 渲染", G.WarnColor);
 			}
 			Label("抗锯齿（FXAA）");
 			changed |= Pick(ref MSQuality.FxaaIndex, G.LSegmented(MSQuality.FxaaLabels, MSQuality.FxaaIndex, G.SegmentedHeight));
@@ -902,7 +902,7 @@ namespace Sekai.MSPlayer
 				// the rows below must follow the new state in that pass already, as they will in the repaint.
 				free = MSFreeCam.Active;
 				// No-break spaces: a line never ends right after a key's name (WrapCaption holds the next character to it).
-				Note(free ? "WASD\u00A0移动 · E/Q\u00A0升降 · 拖动转向 · 滚轮前后 · Shift\u00A0快 / Ctrl\u00A0慢" : "只在场地上自由走动时可用");
+				Note(free ? "WASD\u00A0移动 · E/Q\u00A0升降 · 拖动转向 · 滚轮前后 · Shift\u00A0快 / Ctrl\u00A0慢" : "仅在场地上自由走动时可用");
 				if (free && ReSekaiGamepad.Connected)
 				{
 					Note($"手柄：左摇杆移动 · 右摇杆转向 · {ReSekaiGamepad.RightTrigger} / {ReSekaiGamepad.LeftTrigger}\u00A0升降 · 按住 {ReSekaiGamepad.RightShoulder}\u00A0时右摇杆缩放与倾斜");
@@ -916,17 +916,17 @@ namespace Sekai.MSPlayer
 				DrawSpeedRow(labelWidth, valueWidth);
 			}
 			DrawVR();
-			Section("截图", "相机按钮存不带界面的 PNG");
+			Section("截图", "相机按钮保存不含界面的 PNG");
 			Group();
-			if (G.LButton("现在截图（不带界面）", ReSekaiIcon.Image)) MSShot.CaptureView();
+			if (G.LButton("立即截图（不含界面）", ReSekaiIcon.Image)) MSShot.CaptureView();
 			Label("截图倍率（相机按钮和拍照模式）");
 			changed |= Pick(ref MSQuality.ShotIndex, G.LSegmented(MSQuality.ShotLabels, MSQuality.ShotIndex, G.SegmentedHeight));
 			int shot = MSQuality.ShotScale(Screen.width, Screen.height);
-			if (shot < MSQuality.ChosenShotScale) Note($"{Screen.width}×{Screen.height}\u00A0下显卡内存或贴图尺寸只够 {shot}×\u00A0截图", G.WarnColor);
-			else if (MSQuality.ShotIndex == 2) Note("4×\u00A0很占显存，显卡较弱时可能卡顿", G.WarnColor);
-			string copyTo = MSAndroidFiles.Active ? "手机相册的 " + MSAndroidFiles.PictureFolder : "图片\\SekaiMS";
+			if (shot < MSQuality.ChosenShotScale) Note($"{Screen.width}×{Screen.height}\u00A0下显卡内存或贴图尺寸仅够 {shot}×\u00A0截图", G.WarnColor);
+			else if (MSQuality.ShotIndex == 2) Note("4×\u00A0占用显存较多，显卡性能较弱时可能卡顿", G.WarnColor);
+			string copyTo = MSAndroidFiles.Active ? "手机相册的 " + MSAndroidFiles.PictureFolder : "图片" + System.IO.Path.DirectorySeparatorChar + "SekaiMS";
 			Group();
-			changed |= Switch(ref MSQuality.PhotoPng, G.LSwitchRow("拍照时另存 PNG", MSQuality.PhotoPng, "相册之外，再存一份到 " + copyTo));
+			changed |= Switch(ref MSQuality.PhotoPng, G.LSwitchRow("拍照时另存 PNG", MSQuality.PhotoPng, "除相册外，另存一份到 " + copyTo));
 			if (!MSAndroidFiles.Active)
 			{
 				Group();
@@ -972,7 +972,7 @@ namespace Sekai.MSPlayer
 				changed = true;
 			}
 			int rate = MSQuality.EffectiveRate;
-			Note(rate == 0 ? "沿用游戏的帧率（MySEKAI 设置中的 30 或 60）"
+			Note(rate == 0 ? "沿用游戏的帧率（MYSEKAI 设置中的 30 或 60）"
 				: rate < 0 ? "不限制帧率：显卡全速运行，耗电与发热最多"
 				: MSQuality.SyncDivisor(rate) > 0 ? "与显示器刷新同步，画面不撕裂"
 				: "显示器刷新率不是该帧率的整数倍，帧间隔不完全均匀");
@@ -1061,7 +1061,7 @@ namespace Sekai.MSPlayer
 		/// <summary>What each role does in MySEKAI, in the order of ReSekaiGamepad.Button.</summary>
 		private static readonly string[] RoleLabels =
 		{
-			"截图（不带界面）", "返回（与 Esc 相同）", "视野复原", "自由镜头 开 / 关",
+			"截图（不含界面）", "返回（与 Esc 相同）", "视野复原", "自由镜头 开 / 关",
 			"视野减小 5°（拉近）", "视野增大 5°（拉远）", "移动速度 慢一档", "移动速度 快一档",
 			"打开面板并用手柄操作", "面板 开 / 关", "快速移动 开 / 关", "镜头摆正（侧倾归零）",
 			"按住：慢速移动", "按住：右摇杆改为缩放与倾斜", "下降", "上升",

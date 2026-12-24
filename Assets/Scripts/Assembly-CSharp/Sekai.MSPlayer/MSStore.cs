@@ -27,14 +27,38 @@ namespace Sekai.MSPlayer
 		/// <summary>A kept value (path under the user folder), or null when never saved or unreadable.</summary>
 		public static T Load<T>(string name) where T : class
 		{
-			string path = Path.Combine(ReSekai.ReSekaiPaths.User, name);
-			try
+			return Read<T>(Path.Combine(ReSekai.ReSekaiPaths.User, name));
+		}
+
+		/// <summary>
+		/// The file, or its .bak (the version before the last save, see <see cref="Write"/>) when it is missing or cannot be
+		/// read; null when there is neither. A file that cannot be read is kept as .broken before a later save replaces it.
+		/// </summary>
+		private static T Read<T>(string path) where T : class
+		{
+			foreach (string p in new[] { path, path + ".bak" })
 			{
-				if (File.Exists(path)) return CP.BinarySerializer.Deserialize<T>(File.ReadAllBytes(path));
-			}
-			catch (Exception ex)
-			{
-				Debug.LogError("[SekaiMS] " + name + " unreadable, ignored: " + ex);
+				if (!File.Exists(p)) continue;
+				try
+				{
+					T value = CP.BinarySerializer.Deserialize<T>(File.ReadAllBytes(p));
+					if (value != null)
+					{
+						if (p != path) Debug.LogWarning("[SekaiMS] " + Path.GetFileName(path) + " missing or unreadable: read from its .bak");
+						return value;
+					}
+				}
+				catch (Exception ex)
+				{
+					Debug.LogError("[SekaiMS] " + Path.GetFileName(p) + " unreadable: " + ex.Message);
+					try
+					{
+						File.Copy(p, p + ".broken", true);
+						// Out of the way, so that the next save does not make this file the .bak in place of a good one.
+						if (p == path) File.Delete(p);
+					}
+					catch (Exception) { }
+				}
 			}
 			return null;
 		}
@@ -50,8 +74,10 @@ namespace Sekai.MSPlayer
 			Directory.CreateDirectory(Path.GetDirectoryName(path));
 			string tmp = path + ".tmp";
 			File.WriteAllBytes(tmp, bytes);
-			if (File.Exists(path)) File.Delete(path);
-			File.Move(tmp, path);
+			// One step, the old file kept as .bak: deleting it first left a moment with no file, and a start in that state
+			// read the starting layout, which the next save then wrote over every site.
+			if (File.Exists(path)) File.Replace(tmp, path, path + ".bak");
+			else File.Move(tmp, path);
 		}
 
 		// ------------------------------------------------------------------ canvases
@@ -97,17 +123,10 @@ namespace Sekai.MSPlayer
 		/// <summary>Saved layouts, or the starting layout (MSDefaultLayout) when nothing was saved yet.</summary>
 		public static UserMysekaiSiteHousingLayout[] LoadLayouts()
 		{
-			try
-			{
-				if (File.Exists(LayoutsPath))
-				{
-					return CP.BinarySerializer.Deserialize<UserMysekaiSiteHousingLayout[]>(File.ReadAllBytes(LayoutsPath)) ?? new UserMysekaiSiteHousingLayout[0];
-				}
-			}
-			catch (Exception ex)
-			{
-				Debug.LogError("[SekaiMS] saved layouts unreadable, using the starting layout: " + ex);
-			}
+			bool saved = File.Exists(LayoutsPath) || File.Exists(LayoutsPath + ".bak");
+			UserMysekaiSiteHousingLayout[] layouts = Read<UserMysekaiSiteHousingLayout[]>(LayoutsPath);
+			if (layouts != null) return layouts;
+			if (saved) Debug.LogError("[SekaiMS] saved layouts unreadable (kept as .broken), using the starting layout");
 			return MSDefaultLayout.Create();
 		}
 

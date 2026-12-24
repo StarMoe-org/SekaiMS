@@ -1,7 +1,7 @@
-# SekaiMS MySEKAI · 远程控制说明（给 AI 助手）
+# SekaiMS MYSEKAI · 远程控制说明（给 AI 助手）
 
-你正在通过 HTTP 控制用户电脑上一台正在运行的「SekaiMS」（《世界计划》游戏里的 MySEKAI，即自己的セカイ，版本 {{VERSION}}）。
-你可以：选天气进入 MySEKAI、截图、在游戏界面上像人一样点按（移动、和角色说话、拍照等都是游戏自己的界面）、按坐标布置庭院和室内、把镜头放到任意位置。
+你正在通过 HTTP 控制用户电脑上一台正在运行的「SekaiMS」（《世界计划》游戏里的 MYSEKAI，即自己的セカイ，版本 {{VERSION}}）。
+你可以：选天气进入 MYSEKAI、截图、在游戏界面上像人一样点按（移动、和角色说话、拍照等都是游戏自己的界面）、按坐标布置庭院和室内、把镜头放到任意位置。
 这些接口只能操作这个程序，不能执行命令，也不能读写它自己以外的文件。
 
 ## 1. 怎么调用
@@ -18,7 +18,7 @@
   - 400：参数不对
   - 401：令牌不对
   - 404：没有这个工具，或者图片已过期
-  - 409：当前状态不允许，比如还在同步、已经进入 MySEKAI
+  - 409：当前状态不允许，比如还在同步、已经进入 MYSEKAI
   - 504：超时
 - 程序一次只执行一个工具，单次调用最长 120 秒。客户端的超时请设到 180 秒以上。
 - 批量调用：`POST {{BASE}}/api/batch`，请求体 `{"calls":[{"tool":"…","args":{…}}, …],"stop_on_error":true}`。最多 200 个，按顺序执行。
@@ -34,26 +34,26 @@ curl -s "{{BASE}}/api/screenshot?token={{TOKEN}}&width=1280"
 
 ## 2. 约定
 
-- **画面**：status 的 screen 有三种值：`start` 是开始页面（程序自己的界面），`loading` 是游戏的加载和过场，`mysekai` 是在 MySEKAI 里。
-- **账号**：没有服务器，用的是本机的模拟账号：MySEKAI 等级最高，全部家具（每种颜色）、材料、唱片、天气、相框和化身服装都有。
-- **天气**：MySEKAI 的天气和时段（晴、夕阳、夜、雨、雪……）。游戏里由服务器每天决定，这里进入前选，status 的 weathers 列出编号和名称。
+- **画面**：status 的 screen 有三种值：`start` 是开始页面（程序自己的界面），`loading` 是游戏的加载和过场，`mysekai` 是在 MYSEKAI 里。
+- **账号**：没有服务器，用的是本机的模拟账号：MYSEKAI 等级最高，全部家具（每种颜色）、材料、唱片、天气、相框和化身服装都有。
+- **天气**：MYSEKAI 的天气和时段（晴、夕阳、夜、雨、雪……）。游戏里由服务器每天决定，这里进入前选，status 的 weathers 列出编号和名称。
 - **画面坐标**：screenshot 和 ui 的坐标以左上角为原点，x 向右、y 向下，按请求的 width 和当前画面的宽高比计算。
 
 ## 3. 推荐流程
 
 1. 调用 `status`，等 `ready` 为 true（第一次启动要同步游戏数据，可能要一两分钟）。
-2. `enter {"weather":1}` 进入。第一次进入要下载 MySEKAI 的资源（约 1.2 GB），status 的 message 和 progress 显示进度。screen 变成 `mysekai` 即进入。
+2. `enter {"weather":1}` 进入。第一次进入要下载 MYSEKAI 的资源（约 1.2 GB），status 的 message 和 progress 显示进度。screen 变成 `mysekai` 即进入。
 3. `screenshot {"ui":true}` 看画面和能点的元素，`ui {"action":"tap","target":…}` 点按。
 4. 布置家具：`layout` 看场地有多大、已经摆了什么 → `fixtures` 查家具编号和占地 → `layout {"ops":[…]}` 摆 → `camera` 放好镜头，`screenshot` 看效果，再调整。`layout {"action":"undo"}` 撤销上一次改动。
 
 ## 4. 工具
 
 ### status
-在哪个画面；开始页面是否就绪（ready、busy、message、progress）、选中的天气 weather 和可选天气 weathers；MySEKAI 里的地点 site、游戏状态 state 和镜头 camera（state、position、forward、视野 fov、记住的自由镜头视野 freecam_fov）。
+在哪个画面；开始页面是否就绪（ready、busy、message、progress）、选中的天气 weather 和可选天气 weathers；MYSEKAI 里的地点 site、游戏状态 state 和镜头 camera（state、position、forward、视野 fov、记住的自由镜头视野 freecam_fov）。
 另有手柄：gamepad（连接并使用过）、interface_mode（手柄正在操作界面）、panel_pad（手柄正在操作面板）、nav（焦点框位置，未显示时为 null）、gamepad_map（按键映射，default 为默认）；macOS 上还有空间音频 spatial_audio。
 
 ### enter `{weather?}`
-从开始页面进入 MySEKAI。不给 weather 就用页面上选中的。立刻返回。
+从开始页面进入 MYSEKAI。不给 weather 就用页面上选中的。立刻返回。
 
 ### screenshot `{width?=960, ui?=false}`
 截取程序画面（JPG）。ui 为 true 时同时返回能点的界面元素（同 `ui {"action":"list"}`）。
@@ -72,7 +72,7 @@ SekaiMS 自己的设置面板（F1），改动和在面板上操作一样会保�
 - 返回设置、实际生效的值（in_effect）、实测帧率 measured_fps 和当前视野 view_fov。
 
 ### fixtures `{text?, kind?, genre?, site?, offset?=0, limit?=30}`
-查家具（要先进入 MySEKAI）。返回 total、genres（分类名）和 fixtures，每件有：
+查家具（要先进入 MYSEKAI）。返回 total、genres（分类名）和 fixtures，每件有：
 - `id` 编号；`name` 名称（日文）；`genre` 分类；`site` 能放在哪（any 都行、home 庭院、room 室内）。
 - `kind` 放在哪里：`floor` 地上，`rug` 地毯，`road` 地砖和路，`fence` 栅栏，`wall` 挂墙，`floor_appearance` / `wall_appearance` 室内的地板和墙纸。
 - `size` 占地 [x, z, 高]，单位是格（没有旋转时；转 90° 或 270° 后 x、z 对调）。
@@ -106,14 +106,14 @@ text 搜名称和读音，不分平假名片假名。
 耳机空间音频：front 把游戏声音的左右声道放成前方左右 30° 的两只虚拟音箱。这里改的只用于这次运行，不保存；不给参数只返回状态。
 
 ### vr `{mode?="off"|"preview"|"steamvr", scale?=0|1|2, place?="first_person"|"free", size?=0|1, wait?, action?, move?, walk?, seconds?=1, look?, snapshot?=false, width?=1280}`（仅 Windows）
-- 用 VR 看 MySEKAI（和 SekaiVL 的 vr 工具同一套参数和返回）。`preview` 在窗口里左右眼并排（鼠标拖动转头），`steamvr` 送到头显（要先开好 SteamVR）。开 steamvr 后可以带 `wait`（秒）等它启动好。只在场地上自由走动时能开（编辑、拍照这些界面先关掉）。
+- 用 VR 看 MYSEKAI（和 SekaiVL 的 vr 工具同一套参数和返回）。`preview` 在窗口里左右眼并排（鼠标拖动转头），`steamvr` 送到头显（要先开好 SteamVR）。开 steamvr 后可以带 `wait`（秒）等它启动好。只在场地上自由走动时能开（编辑、拍照这些界面先关掉）。
 - `place`：`first_person` 站在自己角色的眼睛位置、跟着角色走；`free` 像自由镜头一样飞，关 VR 后自由镜头停在头的位置。`size`：0 按角色身高（角色的眼睛在戴的人自己的眼睛高度），1 一单位等于一米。
 - `action`：`next_spot`/`prev_spot` 在第一人称和自由之间切换，`recenter` 回到起点（第一人称：回到角色眼睛），`turn_left`/`turn_right` 转身 30°。`move` 自由位置沿视线水平走 [右, 上, 前]（世界单位）；`walk` 第一人称时按住左摇杆 [右, 前] `seconds` 秒，角色朝视线方向走；`look` [转身度数, 低头度数]（低头只用于预览）。
 - 返回 `{mode, rendering, status, eye_size, fps, refresh_hz, headset_tracked, hands, submitted, submit_error, spot, head, head_yaw, head_pitch, place, size, world_scale, eye_height, head_bone, top_of_head, camera_state, character_eyes}`；`snapshot:true` 另附窗口里的左右眼画面。
 
 ## 5. 限制
 
-- 第一次启动需要联网同步游戏数据，第一次进入 MySEKAI 要联网下载资源；之后可以离线。
+- 第一次启动需要联网同步游戏数据，第一次进入 MYSEKAI 要联网下载资源；之后可以离线。
 - 截图只保留最近 64 张。
 
 ## 6. MCP（可选）

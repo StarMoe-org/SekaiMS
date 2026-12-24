@@ -71,7 +71,7 @@ namespace ReSekai
 
 		private static void RequireMysekai()
 		{
-			if (Mysekai() == null) throw new InvalidOperationException("还没进入 MySEKAI：先用 enter，等 status 的 screen 变成 mysekai");
+			if (Mysekai() == null) throw new InvalidOperationException("尚未进入 MYSEKAI：请先调用 enter，待 status 的 screen 变为 mysekai");
 		}
 
 		private IEnumerator Layout(Call c)
@@ -82,7 +82,7 @@ namespace ReSekai
 			switch (action)
 			{
 			case "get":
-				if (MSLayout.Busy) throw new InvalidOperationException("上一次布置还没做完，稍后再试");
+				if (MSLayout.Busy) throw new InvalidOperationException("上一次布置尚未完成，请稍后再试");
 				c.Json(MSLayout.Get());
 				yield break;
 			case "undo":

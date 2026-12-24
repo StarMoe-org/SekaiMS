@@ -43,6 +43,9 @@ namespace Sekai.Mysekai
 
 		private readonly global::System.Collections.Generic.List<global::UnityEngine.Matrix4x4> _roadMatrices;
 
+		// SekaiMS: the matrices of each submesh with the tile's data in them (ReSekaiBundlePatcher.RoadWithoutBuffers).
+		private readonly global::System.Collections.Generic.List<global::UnityEngine.Matrix4x4>[] _packedMatrices = new global::System.Collections.Generic.List<global::UnityEngine.Matrix4x4>[ROAD_SUBMESH_COUNT];
+
 		private readonly RoadNativeArrayCache[] _nativeArrayCaches;
 
 		private readonly RoadGraphicsBufferCache[] _graphicsBufferCaches;
@@ -324,7 +327,28 @@ namespace Sekai.Mysekai
 				num6++;
 			}
 			BindMaterialGraphicsBuffer();
+			PackMatrices();
 			_isAllocateBuffer = true;
+		}
+
+		private void PackMatrices()
+		{
+			if (!global::ReSekai.ReSekaiBundlePatcher.RoadWithoutBuffers)
+			{
+				return;
+			}
+			for (int submesh = 0; submesh < ROAD_SUBMESH_COUNT; submesh++)
+			{
+				var packed = _packedMatrices[submesh] ?? (_packedMatrices[submesh] = new global::System.Collections.Generic.List<global::UnityEngine.Matrix4x4>());
+				packed.Clear();
+				for (int i = 0; i < _visibleRoadList.Count; i++)
+				{
+					RoadCell cell = _visibleRoadList[i];
+					global::UnityEngine.Matrix4x4 matrix = _roadMatrices[i];
+					matrix.m01 = global::ReSekai.ReSekaiBundlePatcher.PackRoad(cell.GetAlphaTilingOffset(submesh), cell.IsAlphaClipOn(submesh), cell.IsConnectXPlus, cell.IsConnectXMinus, cell.IsConnectYPlus, cell.IsConnectYMinus);
+					packed.Add(matrix);
+				}
+			}
 		}
 
 		public unsafe void OnUpdate()
@@ -380,6 +404,7 @@ namespace Sekai.Mysekai
 					num2 = (uint)(num3 + 1);
 					num3++;
 				}
+				PackMatrices();
 				_isRequestUpdateRoadMatrix = false;
 			}
 			long num7 = 0L;
@@ -397,7 +422,7 @@ namespace Sekai.Mysekai
 						throw new global::System.NullReferenceException();
 					}
 					global::UnityEngine.Mesh mesh = _mesh;
-					global::System.Collections.Generic.List<global::UnityEngine.Matrix4x4> roadMatrices = _roadMatrices;
+					global::System.Collections.Generic.List<global::UnityEngine.Matrix4x4> roadMatrices = global::ReSekai.ReSekaiBundlePatcher.RoadWithoutBuffers ? _packedMatrices[num8] : _roadMatrices;
 					int instanceCount = global::System.Math.Min(511, num10);
 					if ((uint)num7 >= (uint)renderParams.Length)
 					{

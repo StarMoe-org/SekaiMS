@@ -196,8 +196,8 @@ namespace Sekai.MSPlayer
 		protected override string CannotStart()
 		{
 			FieldCamera field = Field();
-			if (field == null || Player() == null) return "进入 MySEKAI 后再开 VR";
-			if (!Ours(field.CurrentState) || !Walking) return "只在场地上自由走动时能开 VR（先关掉编辑、拍照这些界面）";
+			if (field == null || Player() == null) return "请在进入 MYSEKAI 后再开启 VR";
+			if (!Ours(field.CurrentState) || !Walking) return "仅在场地上自由走动时可开启 VR（请先关闭编辑、拍照等界面）";
 			return null;
 		}
 

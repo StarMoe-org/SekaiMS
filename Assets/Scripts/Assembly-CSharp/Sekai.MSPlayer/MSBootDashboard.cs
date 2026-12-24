@@ -67,7 +67,7 @@ namespace Sekai.MSPlayer
 		{
 			launcher = new ReSekaiLauncher(new ReSekaiLauncher.Host
 			{
-				Page = "MySEKAI",
+				Page = "MYSEKAI",
 				MasterUrl = () => EnvironmentConfig.MasterDataBaseUrl,
 				SetMasterUrl = url => EnvironmentConfig.MasterDataBaseUrl = url,
 				SourceNames = EnvironmentConfig.MasterDataSourceNames,
@@ -76,10 +76,10 @@ namespace Sekai.MSPlayer
 				Sync = force =>
 				{
 					MSCdn.ForgetRefused();
-					SyncAsync(force).Forget();
+					SyncAsync(force, true).Forget();
 				},
 				CacheCleaned = () => CP.SingletonMonoBehaviour<AssetBundleManager>.Instance.ClearCache(),
-				RemoteCan = "进入 MySEKAI、截图、像人一样点按界面、布置家具、移动镜头"
+				RemoteCan = "进入 MYSEKAI、截图、模拟真人点按界面、布置家具、移动镜头"
 			});
 		}
 
@@ -99,7 +99,7 @@ namespace Sekai.MSPlayer
 				return;
 			}
 			started = true;
-			SyncAsync(false).Forget();
+			SyncAsync(false, false).Forget();
 		}
 
 		private void OnDestroy()
@@ -132,8 +132,16 @@ namespace Sekai.MSPlayer
 
 		private static string MasterDir => MSCdn.MasterDir(EnvironmentConfig.VersionData.DataVersion);
 
-		private async UniTaskVoid SyncAsync(bool forceCookie)
+		/// <summary>
+		/// The sync was asked for by the user (the chip, the menu): its success is said in a message. That of a start is
+		/// not (the header says 已同步), so no message lies over the top of the page each time the app opens; going
+		/// offline, a failure or a warning is always said. As SekaiMV does.
+		/// </summary>
+		private bool syncAsked;
+
+		private async UniTaskVoid SyncAsync(bool forceCookie, bool asked)
 		{
+			syncAsked = asked;
 			await launcher.Run("正在同步", true, ct => SyncCore(forceCookie, ct));
 		}
 
@@ -152,11 +160,11 @@ namespace Sekai.MSPlayer
 				if (!await MSCdn.LoadCachedAsync(SetStatus))
 				{
 					launcher.Net = ReSekaiLauncher.NetState.Failed;
-					launcher.Status = why + "（第一次使用需要联网）";
+					launcher.Status = why + "（首次使用需要联网）";
 					return;
 				}
 				launcher.Net = ReSekaiLauncher.NetState.Offline;
-				launcher.Status = "离线：只能用已下载的资源。" + why;
+				launcher.Status = "离线：仅可使用已下载的资源。" + why;
 			}
 			// What TitleController did after loading master data: UI texts come from the wordings table.
 			WordingManager.Init();
@@ -167,7 +175,7 @@ namespace Sekai.MSPlayer
 			MSCdn.LoadRefused();
 			CountMissing();
 			// The download still to do is said once, by the note beside 进入 MySEKAI (DrawEnter), not in this message too.
-			if (online) launcher.Status = $"就绪  数据 {EnvironmentConfig.VersionData.DataVersion}";
+			if (online) launcher.SetStatus($"就绪  数据 {EnvironmentConfig.VersionData.DataVersion}", syncAsked);
 			ready = true;
 		}
 
@@ -200,8 +208,8 @@ namespace Sekai.MSPlayer
 		/// <summary>Fetches what is missing, prepares the textures, then enters. Null when started, else why not.</summary>
 		public string Enter()
 		{
-			if (!ready) return "还没同步完";
-			if (launcher.Busy) return "正在忙";
+			if (!ready) return "数据尚未同步完成，请稍后再试";
+			if (launcher.Busy) return "正在处理其他任务，请稍后再试";
 			PlayerPrefs.SetInt(PrefPhenomena, phenomenaId);
 			PlayerPrefs.Save();
 			EnterAsync().Forget();
@@ -211,7 +219,7 @@ namespace Sekai.MSPlayer
 		private async UniTaskVoid EnterAsync()
 		{
 			bool done = false;
-			await launcher.Run("准备 MySEKAI", false, async ct =>
+			await launcher.Run("准备 MYSEKAI", false, async ct =>
 			{
 				List<string> names = PreloadNames();
 				List<string> missing = MSCdn.GetMissingBundles(names);
@@ -219,13 +227,13 @@ namespace Sekai.MSPlayer
 				{
 					await MSCdn.DownloadBundlesAsync(missing, (text, p) =>
 					{
-						launcher.Status = "下载 MySEKAI 资源 " + text;
+						launcher.Status = "下载 MYSEKAI 资源 " + text;
 						launcher.Progress = p * 0.8f;
 					}, ct);
 				}
 				await ReSekaiBundlePatcher.PrepareAsync(MSCdn.GetStoragePaths(names), (n, total) =>
 				{
-					launcher.Status = $"转换贴图 {n}/{total}（每个文件只做一次）";
+					launcher.Status = $"转换贴图 {n}/{total}（每个文件仅需转换一次）";
 					launcher.Progress = 0.8f + 0.2f * n / Mathf.Max(1, total);
 				}, ct);
 				done = true;
@@ -317,8 +325,8 @@ namespace Sekai.MSPlayer
 			G.HeaderBand(hero, 20f);
 			using (G.Slate())
 			{
-				G.Line(new Rect(hero.x + pad, hero.y + (compact ? 9f : 15f), hero.width - pad * 2f, compact ? 26f : 36f), "MySEKAI", compact ? 20 : 26, G.TextColor, true);
-				string sub = "自己的セカイ：庭院、室内和野外，全部家具已解锁";
+				G.Line(new Rect(hero.x + pad, hero.y + (compact ? 9f : 15f), hero.width - pad * 2f, compact ? 26f : 36f), "MYSEKAI", compact ? 20 : 26, G.TextColor, true);
+				string sub = "自己的 SEKAI：庭院、室内和野外，全部家具已解锁";
 				G.Line(new Rect(hero.x + pad, hero.y + (compact ? 36f : 54f), hero.width - pad * 2f, 22f), sub, 13, G.TextDim);
 			}
 
@@ -339,7 +347,7 @@ namespace Sekai.MSPlayer
 			var col = new G.Column(0f, compact ? 12f : 22f, width);
 			Rect head = col.Take(26f, 12f);
 			float titleWidth = G.Title(head, "天气", 15);
-			G.Line(new Rect(head.x + titleWidth + 12f, head.y + 1f, head.width - titleWidth - 12f, head.height), "进入时的天气和时段（游戏里每天由服务器决定）", 12, G.TextDim);
+			G.Line(new Rect(head.x + titleWidth + 12f, head.y + 1f, head.width - titleWidth - 12f, head.height), "进入时的天气和时段（游戏中每天由服务器决定）", 12, G.TextDim);
 			// Equal tiles, as many to a row as fit at 140 wide or more.
 			const float gap = 8f, tileHeight = 56f;
 			int perRow = Mathf.Clamp(Mathf.FloorToInt((width + gap) / (140f + gap)), 2, 6);
@@ -377,10 +385,10 @@ namespace Sekai.MSPlayer
 			const float h = 48f;
 			bool was = GUI.enabled;
 			GUI.enabled = was && ready;
-			float width = G.ButtonWidth("进入 MySEKAI", ReSekaiIcon.Play, 15, h, null, ReSekaiIcon.None, null, true, compact ? 18f : 28f);
+			float width = G.ButtonWidth("进入 MYSEKAI", ReSekaiIcon.Play, 15, h, null, ReSekaiIcon.None, null, true, compact ? 18f : 28f);
 			Rect enter = new Rect(r.xMax - width, r.center.y - h / 2f, width, h);
-			bool go = G.Button(enter, "进入 MySEKAI", ReSekaiIcon.Play, G.Look.Accent, false, null, null, 15);
-			if (GUI.enabled) G.NavPrefer();   // a gamepad's ring first shows on 进入 MySEKAI (disabled controls are not registered)
+			bool go = G.Button(enter, "进入 MYSEKAI", ReSekaiIcon.Play, G.Look.Accent, false, null, null, 15);
+			if (GUI.enabled) G.NavPrefer();   // a gamepad's ring first shows on 进入 MYSEKAI (disabled controls are not registered)
 			if (go)
 			{
 				string error = Enter();

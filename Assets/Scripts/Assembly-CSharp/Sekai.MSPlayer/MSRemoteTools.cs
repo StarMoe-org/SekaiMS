@@ -18,9 +18,9 @@ namespace ReSekai
 	/// </summary>
 	public sealed partial class ReSekaiRemote
 	{
-		private const string AgentName = "SekaiMS（世界计划 MySEKAI）";
+		private const string AgentName = "SekaiMS（世界计划 MYSEKAI）";
 
-		private const string McpInstructions = "SekaiMS：《世界计划》的 MySEKAI（自己的セカイ，全部家具已解锁）。完整说明请调用 help 工具（同 GET /help）。先调用 status。"
+		private const string McpInstructions = "SekaiMS：《世界计划》的 MYSEKAI（自己的 SEKAI，全部家具已解锁）。完整说明请调用 help 工具（同 GET /help）。先调用 status。"
 			+ "开始页面用 enter 进入（可选天气），进入后用 screenshot 看画面，ui 像人一样点按游戏界面。布置家具用 fixtures 查、layout 按坐标摆，看效果用 camera 放镜头。";
 
 		/// <summary>The touches of the ui tool go through the real input path.</summary>
@@ -48,10 +48,10 @@ namespace ReSekai
 				new Tool { Name = "help", Run = (r, c) => r.Help(c), Schema = Schema("{}"),
 					Description = "完整使用说明（同 GET /help）。第一次使用先读。" },
 				new Tool { Name = "status", Run = (r, c) => r.Status(c), Schema = Schema("{}"),
-					Description = "当前状态：在开始页面（start）、加载（loading）还是 MySEKAI 里（mysekai）；MySEKAI 里给出所在地点、游戏状态和镜头（camera）；另有手柄（gamepad、interface_mode、panel_pad、焦点框 nav、按键映射 gamepad_map）与空间音频（spatial_audio）。" },
+					Description = "当前状态：在开始页面（start）、加载（loading）还是 MYSEKAI 里（mysekai）；MYSEKAI 里给出所在地点、游戏状态和镜头（camera）；另有手柄（gamepad、interface_mode、panel_pad、焦点框 nav、按键映射 gamepad_map）与空间音频（spatial_audio）。" },
 				new Tool { Name = "enter", Run = (r, c) => r.EnterMysekai(c),
 					Schema = Schema("{\"weather\":{\"type\":\"integer\",\"description\":\"天气编号（status 的 weathers），不给用开始页面选中的\"}}"),
-					Description = "从开始页面进入 MySEKAI（缺资源会先下载）。立刻返回，用 status 看进度，screen 变成 mysekai 即进入。" },
+					Description = "从开始页面进入 MYSEKAI（缺资源会先下载）。立刻返回，用 status 看进度，screen 变成 mysekai 即进入。" },
 				new Tool { Name = "screenshot", Run = (r, c) => r.Screenshot(c),
 					Schema = Schema("{" + widthArg + ",\"ui\":{\"type\":\"boolean\",\"default\":false,\"description\":\"同时返回能点的界面元素（同 ui action=list）\"}}"),
 					Description = "截取程序画面（JPG，含界面）。HTTP 返回图片地址，MCP 直接返回图片。" },
@@ -73,7 +73,7 @@ namespace ReSekai
 						+ "\"to\":{\"type\":\"array\",\"items\":{\"type\":\"number\"},\"description\":\"drag 的终点 [x,y]\"},"
 						+ "\"duration\":{\"type\":\"number\",\"description\":\"秒：long_press 按住多久（默认 1），drag 移动用多久（默认 0.3）\"},"
 						+ "\"wait\":{\"type\":\"number\",\"default\":0.5,\"description\":\"操作后等几秒再返回\"},\"shot\":{\"type\":\"boolean\",\"default\":false,\"description\":\"返回操作后的截图\"}," + widthArg + "}"),
-					Description = "在游戏界面上（MySEKAI 里、加载中）像人一样点按，走真实输入路径。开始页面是程序自己的界面，用 enter。" },
+					Description = "在游戏界面上（MYSEKAI 里、加载中）像人一样点按，走真实输入路径。开始页面是程序自己的界面，用 enter。" },
 				new Tool { Name = "perf", Run = (r, c) => r.Perf(c),
 					Schema = Schema("{\"seconds\":{\"type\":\"number\",\"default\":5},"
 						+ "\"fps\":{\"type\":\"integer\",\"description\":\"测量期间的帧率上限（-1 不限）\"},\"vsync\":{\"type\":\"integer\",\"description\":\"垂直同步 0/1/2\"},"
@@ -86,7 +86,7 @@ namespace ReSekai
 				new Tool { Name = "panel", Run = (r, c) => r.Panel(c),
 					Schema = Schema("{\"open\":{\"type\":\"boolean\"},\"scroll\":{\"type\":\"number\",\"description\":\"面板列表往下滚多少（像素，看下面的几节）\"},\"scale\":{\"type\":\"integer\",\"description\":\"渲染分辨率档位 0 跟随游戏 1..5 = 50/75/100/150/200%（150/200% 受显卡内存所限可能按更低的比例渲染，见 in_effect.render_scale）\"},"
 						+ "\"fxaa\":{\"type\":\"integer\",\"description\":\"0 跟随游戏 1 关 2 低 3 中 4 高\"},"
-						+ "\"frame_rate\":{\"type\":\"integer\",\"description\":\"MySEKAI 的帧率：0 跟随游戏（游戏设置中的 30 或 60），-1 不限，或 30、60 以及不超过显示器刷新率的 120、144、165 和显示器本身的刷新率（返回的 frame_rate_choices）；能整除刷新率时按垂直同步出帧\"},"
+						+ "\"frame_rate\":{\"type\":\"integer\",\"description\":\"MYSEKAI 的帧率：0 跟随游戏（游戏设置中的 30 或 60），-1 不限，或 30、60 以及不超过显示器刷新率的 120、144、165 和显示器本身的刷新率（返回的 frame_rate_choices）；能整除刷新率时按垂直同步出帧\"},"
 						+ "\"shot\":{\"type\":\"integer\",\"description\":\"截图倍率 0..2 = 1×/2×/4×\"},\"shadows\":{\"type\":\"boolean\"},"
 						+ "\"cloud_shadows\":{\"type\":\"boolean\"},\"post\":{\"type\":\"boolean\"},\"photo_png\":{\"type\":\"boolean\"},"
 						+ "\"freecam\":{\"type\":\"boolean\",\"description\":\"开关自由镜头（移动用 keys 的 move）\"},"
@@ -221,7 +221,7 @@ namespace ReSekai
 		private IEnumerator EnterMysekai(Call c)
 		{
 			MSBootDashboard d = Dashboard();
-			if (d == null || !d.IsReady) throw new InvalidOperationException("开始页面还没准备好（等同步完成；status 的 ready 为 true）");
+			if (d == null || !d.IsReady) throw new InvalidOperationException("数据尚未同步完成，请在 status 的 ready 为 true 后再试");
 			if (c.Args["weather"] != null && c.Args["weather"].Type != JTokenType.Null)
 			{
 				int id = (int)c.Args["weather"];

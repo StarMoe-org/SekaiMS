@@ -247,7 +247,9 @@ namespace Sekai.MSPlayer
 			int chosen = EffectiveRate;
 			if (chosen > 0)
 			{
-				int divisor = SyncDivisor(chosen);
+				// Not in step with a display nobody can see (screen locked, displays asleep): the engine's wait for it has
+				// no time limit (ReSekaiMac.ScreenAway; applied again when that changes, see WatchSceneExit).
+				int divisor = ReSekai.ReSekaiMac.ScreenAway ? 0 : SyncDivisor(chosen);
 				QualitySettings.vSyncCount = divisor;
 				WriteTarget(divisor > 0 ? -1 : chosen);
 			}
@@ -288,6 +290,8 @@ namespace Sekai.MSPlayer
 			{
 				if (scene.name == MysekaiScene) RestorePacing();
 			};
+			// The screen locked or unlocked, the displays asleep or awake: the pacing again (only in MySEKAI).
+			ReSekai.ReSekaiMac.ScreenAwayChanged += ApplyPacing;
 		}
 
 		// ------------------------------------------------------------------ memory (render scale above 100%, big screenshots)

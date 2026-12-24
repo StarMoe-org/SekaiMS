@@ -26,7 +26,7 @@ namespace ReSekai
 				string wanted = (string)a["mode"];
 				vr.SetMode(wanted == "off" ? ReSekaiVRMode.Off : wanted == "preview" ? ReSekaiVRMode.Preview
 					: wanted == "steamvr" ? ReSekaiVRMode.SteamVR : throw new ArgumentException("mode 不对"));
-				if (vr.Mode == ReSekaiVRMode.Off && wanted != "off") throw new InvalidOperationException(vr.StatusText ?? "开不了 VR");
+				if (vr.Mode == ReSekaiVRMode.Off && wanted != "off") throw new InvalidOperationException(vr.StatusText ?? "无法开启 VR");
 			}
 			float until = Time.realtimeSinceStartup + Mathf.Clamp((float?)a["wait"] ?? 0f, 0f, 30f);
 			while (vr.Mode == ReSekaiVRMode.SteamVR && !vr.IsRendering && Time.realtimeSinceStartup < until) yield return null;

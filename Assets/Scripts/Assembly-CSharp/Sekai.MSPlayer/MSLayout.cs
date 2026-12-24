@@ -60,7 +60,7 @@ namespace Sekai.MSPlayer
 
 		private static void RequireWalking()
 		{
-			if (Busy) throw new InvalidOperationException("上一次布置还没做完，稍后再试");
+			if (Busy) throw new InvalidOperationException("上一次布置尚未完成，请稍后再试");
 			if (MSVR.On) throw new InvalidOperationException("先关掉 VR 再布置");
 			if (!CP.SingletonMonoBehaviour<GameStateManager>.ExistsInstance || CP.SingletonMonoBehaviour<GameStateManager>.Instance.CurrentType != GameStateType.Normal)
 			{
@@ -207,7 +207,7 @@ namespace Sekai.MSPlayer
 		/// <summary>Fixtures by name or reading, kind, genre and site, in the game's order.</summary>
 		public static JObject Search(string text, string kind, string genre, string site, int offset, int limit)
 		{
-			IEnumerable<MasterMysekaiFixture> all = Master.GetMasterFixtures() ?? throw new InvalidOperationException("家具数据还没读入：先用 enter 进入 MySEKAI");
+			IEnumerable<MasterMysekaiFixture> all = Master.GetMasterFixtures() ?? throw new InvalidOperationException("家具数据尚未读入：请先调用 enter 进入 MYSEKAI");
 			MysekaiSettableSiteType? wanted = null;
 			if (!string.IsNullOrEmpty(site))
 			{
