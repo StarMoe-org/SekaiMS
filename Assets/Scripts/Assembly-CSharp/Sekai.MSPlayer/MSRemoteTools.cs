@@ -112,6 +112,7 @@ namespace ReSekai
 					Description = "VR（仅 Windows）：开关预览或 SteamVR、换位置（第一人称/自由）、大小、走动转身，返回状态（每眼分辨率、帧率、头显刷新率、送给 SteamVR 的帧数和错误码、手柄是否连上、头的位置和朝向、角色眼高）。" }
 			};
 			tools.AddRange(LayoutTools());
+			tools.AddRange(DownloadTools("all（编号 mysekai，全部资源）"));
 			return tools;
 		}
 

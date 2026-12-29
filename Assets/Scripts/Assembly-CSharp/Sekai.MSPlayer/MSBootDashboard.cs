@@ -79,8 +79,30 @@ namespace Sekai.MSPlayer
 					SyncAsync(force, true).Forget();
 				},
 				CacheCleaned = () => CP.SingletonMonoBehaviour<AssetBundleManager>.Instance.ClearCache(),
-				RemoteCan = "进入 MYSEKAI、截图、模拟真人点按界面、布置家具、移动镜头"
+				RemoteCan = "进入 MYSEKAI、截图、模拟真人点按界面、布置家具、移动镜头",
+				Downloads = new ReSekaiDownloadsPage.App
+				{
+					Unit = "项", Noun = "资源", Playing = "进入 MYSEKAI 后", Verb = "进入 MYSEKAI ",
+					Shares = string.Empty, Keeps = "存档和布置不变，进入前会重新下载。", LooseNote = "取消的下载留下的",
+					Queue = new ReSekaiDownloads.Host
+					{
+						List = (item, fetch, ct) => MSDownloads.List(PreloadNames()),
+						Keep = name => name.StartsWith("font/", StringComparison.Ordinal) || name.StartsWith("ui/", StringComparison.Ordinal),
+						Finished = _ => CountMissing()
+					},
+					Make = MSDownloads.Make
+				}
 			});
+			download = new ReSekaiDownloadButton(launcher);
+		}
+
+		private ReSekaiDownloadButton download;
+
+		/// <summary>After a sync and on every return; what was downloaded before there was a queue gets its record once.</summary>
+		private async UniTaskVoid CheckDownloadsAsync()
+		{
+			await ReSekaiDownloads.CheckAsync();
+			await ReSekaiDownloads.AdoptAsync(() => new[] { MSDownloads.Item() });
 		}
 
 		private void Start()
@@ -96,6 +118,7 @@ namespace Sekai.MSPlayer
 				launcher.Net = online ? ReSekaiLauncher.NetState.Online : ReSekaiLauncher.NetState.Offline;
 				BuildPhenomenas();
 				CountMissing();
+				CheckDownloadsAsync().Forget();
 				return;
 			}
 			started = true;
@@ -177,6 +200,7 @@ namespace Sekai.MSPlayer
 			// The download still to do is said once, by the note beside 进入 MySEKAI (DrawEnter), not in this message too.
 			if (online) launcher.SetStatus($"就绪  数据 {EnvironmentConfig.VersionData.DataVersion}", syncAsked);
 			ready = true;
+			CheckDownloadsAsync().Forget();
 		}
 
 		private void BuildPhenomenas()
@@ -227,7 +251,7 @@ namespace Sekai.MSPlayer
 				{
 					await MSCdn.DownloadBundlesAsync(missing, (text, p) =>
 					{
-						launcher.Status = "下载 MYSEKAI 资源 " + text;
+						launcher.Status = "MYSEKAI 资源 " + text;
 						launcher.Progress = p * 0.8f;
 					}, ct);
 				}
@@ -395,11 +419,23 @@ namespace Sekai.MSPlayer
 				if (error != null) launcher.Status = error;
 			}
 			GUI.enabled = was;
+			float right = enter.x;
+			if (download.On)
+			{
+				bool online = launcher.Net == ReSekaiLauncher.NetState.Online;
+				if (Event.current.type == EventType.Layout) download.Refresh("all", () => ready ? MSDownloads.Item() : null, ready && online && !launcher.Busy);
+				float dw = ReSekaiDownloadButton.Width(G.LargeControlHeight);
+				bool icon = right - r.x < dw + 130f;
+				if (icon) dw = G.LargeControlHeight;
+				right -= dw + 10f;
+				download.Draw(new Rect(right, r.center.y - G.LargeControlHeight / 2f, dw, G.LargeControlHeight), online, MSDownloads.Item, icon);
+			}
 			if (Event.current.type != EventType.Repaint) return;
-			float tw = enter.x - r.x - 16f;
+			float tw = right - r.x - 16f;
 			if (tw < 120f) return;
-			string size = missingMb < 1.0 ? "不足 1 MB" : $"约 {missingMb:F0} MB";
-			string note = missingCount > 0 ? $"进入前需下载 {missingCount} 个文件（{size}），仅需下载一次" : (missingCount == 0 ? "资源已下载" : string.Empty);
+			string size = missingMb < 1.0 ? "不足 1 MB" : "约 " + ReSekaiDownloadsPage.Size((long)(missingMb * 1048576.0));
+			string note = missingCount > 0 ? $"进入前需下载 {missingCount} 个文件（{size}），仅需下载一次" : (missingCount == 0 && !download.On ? "资源已下载" : string.Empty);
+			if (download.On && download.Queued != null) note = download.Line("进入");
 			G.Line(new Rect(r.x, r.y, tw, r.height), note, 13, G.TextDim);
 		}
 	}

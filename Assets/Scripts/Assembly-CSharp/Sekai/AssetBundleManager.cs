@@ -1204,6 +1204,52 @@ namespace Sekai
 			return serverAssetBundleInfo?.bundles.ContainsKey(bundleName) ?? false;
 		}
 
+		// ------------------------------------------------------------------ ReSekai: what ReSekaiDownloads needs
+
+		/// <summary>Size of a bundle's download in the manifest (0 when it is not listed).</summary>
+		public long GetServerBundleFileSize(string bundleName)
+		{
+			return serverAssetBundleInfo?.bundles != null && serverAssetBundleInfo.bundles.TryGetValue(bundleName, out AssetBundleElement element) ? element.fileSize : 0L;
+		}
+
+		/// <summary>The file the current version of a bundle is stored as; null when it is not listed or part of the app.</summary>
+		public string GetServerBundlePath(string bundleName)
+		{
+			return serverAssetBundleInfo?.bundles != null && serverAssetBundleInfo.bundles.TryGetValue(bundleName, out AssetBundleElement element) && !element.isBuiltin ? GetServerInfoAssetBundleName(bundleName) : null;
+		}
+
+		/// <summary>The manifest in use (null: none is loaded, or the cache was emptied).</summary>
+		public AssetBundleInfo ServerBundles => serverAssetBundleInfo;
+
+		/// <summary>Another region's files (SekaiMV) of the manifest before this one: no manifest of Japan's lists them.</summary>
+		public void TakeOtherRegions(AssetBundleInfo before)
+		{
+			bool any = false;
+			foreach (global::System.Collections.Generic.KeyValuePair<string, AssetBundleElement> b in before.bundles)
+			{
+				if (b.Value.cacheDirectoryName == null || !b.Value.cacheDirectoryName.StartsWith(global::ReSekai.ReSekaiCache.ServerPrefix, global::System.StringComparison.Ordinal) || serverAssetBundleInfo.bundles.ContainsKey(b.Key)) continue;
+				serverAssetBundleInfo.bundles.Add(b.Key, b.Value);
+				any = true;
+			}
+			if (any) ParseServerAssetBundleInfo();
+		}
+
+		public bool HasServerBundles => serverAssetBundleInfo?.bundles != null && serverAssetBundleInfo.bundles.Count > 0;
+
+		public global::System.Collections.Generic.IEnumerable<string> GetServerBundleNames()
+		{
+			return serverAssetBundleInfo?.bundles?.Keys.ToArray() ?? global::System.Array.Empty<string>();
+		}
+
+		/// <summary>Address and cookie (null: none) for one download. Asked right before it starts: both can change. Makes its folder.</summary>
+		public string GetDownloadRequest(string bundleName, out string cookie)
+		{
+			CreateAssetBundleCacheDirectory(serverAssetBundleInfo.bundles[bundleName].cacheDirectoryName);
+			RefreshSignedCookie();
+			cookie = global::ReSekai.ReSekaiSource.Mirror ? null : downloadRequestHeaders["Cookie"];
+			return CreateDownloadUrl(bundleName, isRetry: false);
+		}
+
 		public long GetClientBundleFileSize(string bundleName)
 		{
 			AssetBundleInfo assetBundleInfo = clientAssetBundleInfo;
@@ -1226,16 +1272,6 @@ namespace Sekai
 		public bool ExistsClientBundleFile(string bundleName)
 		{
 			return clientAssetBundleInfo?.bundles.ContainsKey(bundleName) ?? false;
-		}
-
-		/// <summary>SekaiMS: download size of a bundle in the server manifest (0 when it is not listed).</summary>
-		public long GetServerBundleFileSize(string bundleName)
-		{
-			if (serverAssetBundleInfo?.bundles == null || !serverAssetBundleInfo.bundles.TryGetValue(bundleName, out global::Sekai.AssetBundleElement element))
-			{
-				return 0L;
-			}
-			return element.fileSize;
 		}
 
 		/// <summary>SekaiCP: manifest entries whose name starts with one of the prefixes.</summary>
